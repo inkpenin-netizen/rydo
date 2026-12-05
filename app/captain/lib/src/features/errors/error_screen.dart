@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/app_palette.dart';
 
 enum CaptainErrorKind {
   applicationCrash,
@@ -77,14 +78,14 @@ class CaptainErrorScreen extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF10183E),
+                color: AppPalette.ink,
               ),
             ),
             const SizedBox(height: 10),
             Text(
               kind.description,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, color: Color(0xFF536C96)),
+              style: const TextStyle(fontSize: 16, color: AppPalette.navy),
             ),
             const SizedBox(height: 30),
             SizedBox(
@@ -98,7 +99,7 @@ class CaptainErrorScreen extends StatelessWidget {
                       context,
                     ).pushNamedAndRemoveUntil('/login', (_) => false);
                   } else {
-                    Navigator.of(context).pop();
+                    Navigator.of(context).pop(true);
                   }
                 },
                 child: Text(

@@ -38,6 +38,20 @@ test('health and auth guard', async () => {
   assert.equal((await call('GET', '/api/v1/captain/me')).status, 401);
 });
 
+test('Flutter web preflight accepts changing local development ports', async () => {
+  const response = await fetch(base + '/api/v1/orders', {
+    method: 'OPTIONS',
+    headers: {
+      origin: 'http://localhost:50442',
+      'access-control-request-method': 'GET',
+      'access-control-request-headers': 'authorization',
+    },
+  });
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get('access-control-allow-origin'), 'http://localhost:50442');
+  assert.match(response.headers.get('access-control-allow-headers'), /authorization/);
+});
+
 test('captain onboarding and delivery lifecycle', async () => {
   const otp = await call('POST', '/api/v1/auth/otp/request', { phone: '9876543210' });
   assert.equal(otp.status, 200);

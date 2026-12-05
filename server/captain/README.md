@@ -9,7 +9,7 @@ node src/index.js
 npm test
 ```
 
-The API listens on `http://localhost:3001`. Set `PORT` and `CAPTAIN_DATA_FILE` to change the port and JSON database location. Data is saved atomically to `data/captain.json` by default. For Flutter web, set `CAPTAIN_CORS_ORIGIN` to the exact browser origin.
+The API listens on `http://localhost:3001`. Set `PORT` and `CAPTAIN_DATA_FILE` to change the port and JSON database location. Data is saved atomically to `data/captain.json` by default. For Flutter web, localhost and 127.0.0.1 origins on any development port are accepted; set `CAPTAIN_CORS_ORIGIN` for another exact origin.
 
 ## API
 

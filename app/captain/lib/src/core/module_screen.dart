@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'order_alert.dart';
+import 'app_palette.dart';
 
 import 'module_catalog.dart';
 import 'captain_api.dart';
 
-const captainBlue = Color(0xFF0866F5);
-const captainNavy = Color(0xFF10183E);
-const captainBackground = Color(0xFFF5F8FE);
+const captainBlue = AppPalette.navy;
+const captainNavy = AppPalette.ink;
+const captainBackground = AppPalette.surface;
 
 class ModuleScreen extends StatefulWidget {
   const ModuleScreen({super.key, required this.id});
@@ -114,7 +115,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
             ? '/error/server'
             : null;
         if (route != null) {
-          Navigator.of(context).pushNamed(route);
+          final retry = await Navigator.of(context).pushNamed<bool>(route);
+          if (retry == true && mounted) await runApi(action);
           return;
         }
       }
@@ -291,7 +293,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
             ),
             const Text('Honda Activa 6G'),
             const SizedBox(height: 8),
-            _badge('Active', Colors.green),
+            _badge('Active', AppPalette.cyan),
           ],
         ),
       ),
@@ -557,7 +559,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       ),
       _field('Customer OTP', '4 digit code', otp, TextInputType.number),
       const Center(
-        child: Text('or', style: TextStyle(color: Colors.grey)),
+        child: Text('or', style: TextStyle(color: AppPalette.navy)),
       ),
       _card(
         const SizedBox(
@@ -565,7 +567,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           child: Center(
             child: Text(
               'Customer signature',
-              style: TextStyle(color: Colors.grey),
+              style: TextStyle(color: AppPalette.navy),
             ),
           ),
         ),
@@ -702,7 +704,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     ],
     'safety' => [
       _hero(Icons.shield_outlined, 'Safety', 'Get help during a delivery'),
-      _card(const Icon(Icons.sos, size: 116, color: Colors.red)),
+      _card(const Icon(Icons.sos, size: 116, color: AppPalette.navy)),
       _button('SOS', () => message('SOS service integration coming soon')),
       _tile(
         'Share Live Location',
@@ -780,7 +782,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       children: [
         CircleAvatar(
           radius: 38,
-          backgroundColor: const Color(0xFFE8F1FF),
+          backgroundColor: AppPalette.mint.withValues(alpha: .22),
           child: Icon(icon, size: 40, color: captainBlue),
         ),
         const SizedBox(height: 16),
@@ -797,7 +799,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, color: Color(0xFF536181)),
+          style: const TextStyle(fontSize: 14, color: AppPalette.navy),
         ),
       ],
     ),
@@ -821,7 +823,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     ListTile(
       contentPadding: EdgeInsets.zero,
       leading: CircleAvatar(
-        backgroundColor: const Color(0xFFEAF2FF),
+        backgroundColor: AppPalette.mint.withValues(alpha: .22),
         child: Icon(icon, color: captainBlue),
       ),
       title: Text(
@@ -896,7 +898,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     padding: const EdgeInsets.all(20),
     decoration: BoxDecoration(
       gradient: const LinearGradient(
-        colors: [Color(0xFF2386FF), Color(0xFF0756DC)],
+        colors: [AppPalette.cyan, AppPalette.navy],
       ),
       borderRadius: BorderRadius.circular(18),
     ),
@@ -987,7 +989,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _badge('Pickup', Colors.green),
+          _badge('Pickup', AppPalette.cyan),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 10),
             child: Icon(Icons.arrow_forward, size: 18),
@@ -1003,7 +1005,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     height: 300,
     margin: const EdgeInsets.only(bottom: 16),
     decoration: BoxDecoration(
-      color: const Color(0xFFE5F0F8),
+      color: AppPalette.mint.withValues(alpha: .18),
       borderRadius: BorderRadius.circular(18),
     ),
     child: Stack(

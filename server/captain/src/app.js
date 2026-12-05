@@ -15,8 +15,11 @@ export function createApp(store) {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
   app.use((req, res, next) => {
-    if (process.env.CAPTAIN_CORS_ORIGIN) {
-      res.set('Access-Control-Allow-Origin', process.env.CAPTAIN_CORS_ORIGIN);
+    const origin = req.headers.origin;
+    const localFlutterOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin ?? '');
+    if (origin && (origin === process.env.CAPTAIN_CORS_ORIGIN || localFlutterOrigin)) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.set('Vary', 'Origin');
       res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,OPTIONS');
       res.set('Access-Control-Allow-Headers', 'authorization,content-type');
     }

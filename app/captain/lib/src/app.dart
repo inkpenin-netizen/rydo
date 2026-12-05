@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'core/app_palette.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/login/login_screen.dart';
 import 'features/registration/registration_screen.dart';
@@ -32,7 +33,18 @@ class CaptainApp extends StatelessWidget {
     title: 'MediRoute Captain',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0866F5)),
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: AppPalette.cyan,
+        primary: AppPalette.navy,
+        secondary: AppPalette.mint,
+        surface: AppPalette.white,
+        onSurface: AppPalette.ink,
+      ),
+      scaffoldBackgroundColor: AppPalette.surface,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppPalette.white,
+        foregroundColor: AppPalette.ink,
+      ),
       useMaterial3: true,
     ),
     home: const OnboardingScreen(),

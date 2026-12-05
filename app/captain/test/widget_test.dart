@@ -5,6 +5,50 @@ import 'package:captain/src/core/module_catalog.dart';
 import 'package:captain/src/features/errors/error_screen.dart';
 
 void main() {
+  testWidgets('login validates phone and lets returning captains sign in', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 642);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const CaptainApp());
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Send OTP'));
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter a valid mobile number'), findsOneWidget);
+    await tester.ensureVisible(find.text('Login'));
+    await tester.tap(find.text('Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome Back'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '9876543210');
+    await tester.ensureVisible(find.text('Send OTP'));
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verify your number'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '123');
+    await tester.ensureVisible(find.text('Verify & Continue'));
+    await tester.tap(find.text('Verify & Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter the 6-digit OTP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('onboarding fits a small phone and Skip opens login', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 642);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const CaptainApp());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send OTP'), findsOneWidget);
+  });
   testWidgets('error illustrations render on their routes', (tester) async {
     await tester.pumpWidget(const CaptainApp());
     for (final kind in CaptainErrorKind.values) {
@@ -49,7 +93,7 @@ void main() {
     expect(find.text('Earn, Track & Grow'), findsOneWidget);
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
-    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(find.text('Send OTP'), findsOneWidget);
   });
 
   testWidgets('all Captain module routes render', (tester) async {
@@ -60,7 +104,16 @@ void main() {
       );
       navigator.pushNamed('/${module.id}');
       await tester.pumpAndSettle();
-      expect(find.text(module.title), findsWidgets);
+      expect(
+        find.text(
+          module.id == 'login'
+              ? 'Send OTP'
+              : module.id == 'registration'
+              ? 'Create Your Account'
+              : module.title,
+        ),
+        findsWidgets,
+      );
       navigator.pop();
       await tester.pumpAndSettle();
     }
@@ -72,7 +125,28 @@ void main() {
       await tester.tap(find.text('Get Started'));
       await tester.pumpAndSettle();
     }
-    for (var index = 1; index < captainModules.length - 1; index++) {
+    await tester.enterText(find.byType(TextFormField), '9876543210');
+    await tester.ensureVisible(find.text('Send OTP'));
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '123456');
+    await tester.ensureVisible(find.text('Verify & Continue'));
+    await tester.tap(find.text('Verify & Continue'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(0), 'Test Captain');
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      'captain@example.com',
+    );
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Chennai').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    for (var index = 3; index < captainModules.length - 1; index++) {
       final next = captainModules[index + 1];
       final link = find.text('Next: ${next.title}');
       await tester.dragUntilVisible(
