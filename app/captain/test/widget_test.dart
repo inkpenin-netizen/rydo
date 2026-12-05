@@ -4,9 +4,18 @@ import 'package:captain/src/app.dart';
 import 'package:captain/src/core/module_catalog.dart';
 
 void main() {
-  testWidgets('Captain onboarding opens login', (tester) async {
+  testWidgets('four onboarding pages lead to login', (tester) async {
     await tester.pumpWidget(const CaptainApp());
     expect(find.text('Deliver Medicines\nSafely & On Time'), findsOneWidget);
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Receive & Pick Up\nOrders Easily'), findsOneWidget);
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Navigate & Deliver\nHassle-Free'), findsOneWidget);
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Earn, Track & Grow'), findsOneWidget);
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome Back'), findsOneWidget);
@@ -23,6 +32,27 @@ void main() {
       expect(find.text(module.title), findsWidgets);
       navigator.pop();
       await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets('demo navigation follows the module order', (tester) async {
+    await tester.pumpWidget(const CaptainApp());
+    for (var page = 0; page < 4; page++) {
+      await tester.tap(find.text('Get Started'));
+      await tester.pumpAndSettle();
+    }
+    for (var index = 1; index < captainModules.length - 1; index++) {
+      final next = captainModules[index + 1];
+      final link = find.text('Next: ${next.title}');
+      await tester.dragUntilVisible(
+        link,
+        find.byType(ListView).last,
+        const Offset(0, -180),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      expect(find.text(next.title), findsWidgets);
     }
   });
 }

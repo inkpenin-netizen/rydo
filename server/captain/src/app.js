@@ -1,0 +1,121 @@
+import express from 'express';
+import { randomUUID } from 'node:crypto';
+import { ApiError, required } from './lib/errors.js';
+import { authenticate, logout, requestOtp, verifyOtp } from './modules/auth/service.js';
+import { listOrders, moveOrder, orderFor } from './modules/orders/service.js';
+
+function json(res, status, value) {
+  res.set('Cache-Control', 'no-store').status(status).json(value);
+}
+
+const clean = (value, max = 120) => required(value, 'value').slice(0, max);
+
+export function createApp(store) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '64kb' }));
+  app.use((req, res, next) => {
+    if (process.env.CAPTAIN_CORS_ORIGIN) {
+      res.set('Access-Control-Allow-Origin', process.env.CAPTAIN_CORS_ORIGIN);
+      res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,OPTIONS');
+      res.set('Access-Control-Allow-Headers', 'authorization,content-type');
+    }
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+    next();
+  });
+  app.use((req, res, next) => {
+    try {
+      const path = req.path;
+      const method = req.method;
+      if (method === 'GET' && path === '/health') return json(res, 200, { status: 'ok' });
+      if (!path.startsWith('/api/v1/')) throw new ApiError(404, 'Route not found');
+      const body = req.body ?? {};
+
+      if (method === 'POST' && path === '/api/v1/auth/otp/request') return json(res, 200, requestOtp(body.phone));
+      if (method === 'POST' && path === '/api/v1/auth/otp/verify') return json(res, 200, verifyOtp(store, body.phone, body.code));
+
+      const captain = authenticate(store, req.headers.authorization);
+      if (method === 'POST' && path === '/api/v1/auth/logout') {
+        logout(store, req.headers.authorization);
+        return json(res, 200, { ok: true });
+      }
+      if (method === 'GET' && path === '/api/v1/captain/me') return json(res, 200, captain);
+      if (method === 'PATCH' && path === '/api/v1/captain/me') {
+        const changes = {};
+        for (const field of ['name', 'email', 'city']) {
+          if (body[field] !== undefined) changes[field] = clean(body[field]);
+        }
+        const updated = store.update(() => {
+          Object.assign(captain, changes);
+          return captain;
+        });
+        return json(res, 200, updated);
+      }
+      if (method === 'PATCH' && path === '/api/v1/captain/availability') {
+        if (typeof body.online !== 'boolean') throw new ApiError(400, 'online must be a boolean');
+        store.update(() => { captain.online = body.online; });
+        return json(res, 200, { online: captain.online });
+      }
+      if (method === 'PUT' && path === '/api/v1/captain/vehicle') {
+        const vehicle = { plate: clean(body.plate, 20), model: clean(body.model), type: clean(body.type, 40) };
+        store.update(() => { captain.vehicle = vehicle; });
+        return json(res, 200, vehicle);
+      }
+      if (method === 'PUT' && path === '/api/v1/captain/kyc') {
+        const kyc = { identityId: clean(body.identityId, 40), licenceId: clean(body.licenceId, 40), vehicleRcId: clean(body.vehicleRcId, 40), status: 'submitted' };
+        store.update(() => { captain.kyc = kyc; });
+        return json(res, 200, kyc);
+      }
+      if (method === 'GET' && path === '/api/v1/dashboard') {
+        const own = store.data.orders.filter((order) => order.captainId === captain.id);
+        return json(res, 200, { online: captain.online, newOrders: listOrders(store, captain, 'requested').length, inProgress: own.filter((order) => !['delivered', 'failed', 'return_requested'].includes(order.status)).length, deliveries: own.filter((order) => order.status === 'delivered').length, earnings: own.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + order.fee, 0) });
+      }
+      if (method === 'GET' && path === '/api/v1/orders') return json(res, 200, listOrders(store, captain, req.query.status));
+      const orderMatch = path.match(/^\/api\/v1\/orders\/([^/]+)(?:\/actions\/([^/]+))?$/);
+      if (orderMatch && method === 'GET' && !orderMatch[2]) return json(res, 200, orderFor(store, captain, orderMatch[1]));
+      if (orderMatch && method === 'POST' && orderMatch[2]) return json(res, 200, moveOrder(store, captain, orderMatch[1], orderMatch[2], body));
+      if (method === 'GET' && path === '/api/v1/earnings') {
+        const delivered = store.data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered');
+        return json(res, 200, { deliveries: delivered.length, total: delivered.reduce((sum, order) => sum + order.fee, 0), orders: delivered.map((order) => ({ id: order.id, fee: order.fee })) });
+      }
+      if (method === 'GET' && path === '/api/v1/wallet') {
+        const total = store.data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered').reduce((sum, order) => sum + order.fee, 0);
+        return json(res, 200, { balance: total, currency: 'INR', payouts: [] });
+      }
+      if (method === 'GET' && path === '/api/v1/notifications') return json(res, 200, store.data.notifications.filter((item) => item.captainId === captain.id));
+      if (method === 'GET' && path === '/api/v1/support/tickets') return json(res, 200, store.data.tickets.filter((item) => item.captainId === captain.id));
+      if (method === 'POST' && path === '/api/v1/support/tickets') {
+        const ticket = { id: randomUUID(), captainId: captain.id, subject: clean(body.subject), message: clean(body.message, 2000), status: 'open', createdAt: new Date().toISOString() };
+        store.update((data) => { data.tickets.push(ticket); });
+        return json(res, 201, ticket);
+      }
+      if (method === 'POST' && path === '/api/v1/safety/incidents') {
+        const incident = { id: randomUUID(), captainId: captain.id, description: clean(body.description, 2000), createdAt: new Date().toISOString() };
+        store.update((data) => { data.incidents.push(incident); });
+        return json(res, 201, incident);
+      }
+      if (method === 'GET' && path === '/api/v1/captain/settings') return json(res, 200, captain.settings);
+      if (method === 'PATCH' && path === '/api/v1/captain/settings') {
+        const changes = {};
+        if (body.language !== undefined) changes.language = clean(body.language, 40);
+        if (body.navigationApp !== undefined) changes.navigationApp = clean(body.navigationApp, 40);
+        if (body.notifications !== undefined) {
+          if (typeof body.notifications !== 'boolean') throw new ApiError(400, 'notifications must be a boolean');
+          changes.notifications = body.notifications;
+        }
+        const settings = store.update(() => {
+          Object.assign(captain.settings, changes);
+          return captain.settings;
+        });
+        return json(res, 200, settings);
+      }
+      throw new ApiError(404, 'Route not found');
+    } catch (error) { next(error); }
+  });
+  app.use((error, req, res, next) => {
+    const status = error instanceof ApiError ? error.status : error.status === 413 ? 413 : error instanceof SyntaxError ? 400 : 500;
+    if (status === 500) console.error(error);
+    json(res, status, { error: status === 500 ? 'Internal server error' : status === 400 && error instanceof SyntaxError ? 'Invalid JSON body' : error.message });
+  });
+  return app;
+}

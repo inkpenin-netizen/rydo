@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'module_catalog.dart';
+import 'captain_api.dart';
 
 const captainBlue = Color(0xFF0866F5);
 const captainNavy = Color(0xFF10183E);
@@ -21,11 +22,48 @@ class _ModuleScreenState extends State<ModuleScreen> {
   String selected = '';
   final phone = TextEditingController();
   final otp = TextEditingController();
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final city = TextEditingController();
+  final api = CaptainApi.instance;
+  Map<String, dynamic>? dashboardData;
+  Map<String, dynamic>? availableOrder;
+  bool orderLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.id == 'dashboard' || widget.id == 'availability') {
+      runApi(() async {
+        final data = await api.dashboard();
+        if (mounted && data != null) {
+          setState(() {
+            dashboardData = data;
+            online = data['online'] == true;
+          });
+        }
+      });
+    }
+    if (widget.id == 'order_request' && api.enabled) {
+      runApi(() async {
+        final order = await api.loadAvailableOrder();
+        if (mounted) {
+          setState(() {
+            availableOrder = order;
+            orderLoaded = true;
+          });
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
     phone.dispose();
     otp.dispose();
+    name.dispose();
+    email.dispose();
+    city.dispose();
     super.dispose();
   }
 
@@ -34,6 +72,28 @@ class _ModuleScreenState extends State<ModuleScreen> {
   void message(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> runApi(Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (error) {
+      if (mounted) message(error.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> advance(
+    String action,
+    String next, [
+    Map<String, dynamic>? data,
+  ]) => runApi(() async {
+    await api.orderAction(action, data);
+    if (mounted) go(next);
+  });
+
+  Future<void> changeAvailability(bool value) => runApi(() async {
+    await api.setAvailability(value);
+    if (mounted) setState(() => online = value);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +118,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(18),
-          children: _content(),
+          children: [..._content(), if (!api.enabled) _flowLinks()],
         ),
       ),
       bottomNavigationBar: widget.id == 'dashboard' ? _bottomNav() : null,
@@ -73,10 +133,25 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Enter your mobile number to continue',
       ),
       _field('Mobile number', '98765 43210', phone, TextInputType.phone),
-      _button('Send OTP', () => setState(() => selected = 'otp')),
+      _button(
+        'Send OTP',
+        () => runApi(() async {
+          final code = await api.sendOtp(phone.text);
+          if (mounted) {
+            setState(() => selected = 'otp');
+            if (code != null) message('Development OTP: $code');
+          }
+        }),
+      ),
       if (selected == 'otp') ...[
         _field('Enter OTP', '4 digit code', otp, TextInputType.number),
-        _button('Verify & Continue', () => go('registration')),
+        _button(
+          'Verify & Continue',
+          () => runApi(() async {
+            await api.verifyOtp(phone.text, otp.text);
+            if (mounted) go('registration');
+          }),
+        ),
       ],
     ],
     'registration' => [
@@ -85,10 +160,20 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Create Your Account',
         'Basic details to get started',
       ),
-      _field('Full name', 'Your name'),
-      _field('Email', 'you@example.com'),
-      _field('City', 'Your city'),
-      _button('Continue', () => go('kyc')),
+      _field('Full name', 'Your name', name),
+      _field('Email', 'you@example.com', email),
+      _field('City', 'Your city', city),
+      _button(
+        'Continue',
+        () => runApi(() async {
+          await api.request('PATCH', '/captain/me', {
+            'name': name.text,
+            'email': email.text,
+            'city': city.text,
+          });
+          if (mounted) go('kyc');
+        }),
+      ),
     ],
     'kyc' => [
       _hero(
@@ -157,18 +242,21 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Status',
         online ? 'Online' : 'Offline',
         Icons.circle,
-        trailing: Switch(
-          value: online,
-          onChanged: (value) => setState(() => online = value),
-        ),
+        trailing: Switch(value: online, onChanged: changeAvailability),
       ),
-      _summary('Today’s Summary', '12', 'Deliveries', '₹1,260', 'Earnings'),
+      _summary(
+        'Today’s Summary',
+        '${dashboardData?['deliveries'] ?? 12}',
+        'Deliveries',
+        '₹${dashboardData?['earnings'] ?? '1,260'}',
+        'Earnings',
+      ),
       Row(
         children: [
           Expanded(
             child: _stat(
               'New Orders',
-              '3',
+              '${dashboardData?['newOrders'] ?? 3}',
               Icons.shopping_bag_outlined,
               () => go('order_request'),
             ),
@@ -177,7 +265,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           Expanded(
             child: _stat(
               'In Progress',
-              '1',
+              '${dashboardData?['inProgress'] ?? 1}',
               Icons.inventory_2_outlined,
               () => go('order_details'),
             ),
@@ -206,42 +294,51 @@ class _ModuleScreenState extends State<ModuleScreen> {
             ? 'You will receive nearby delivery orders.'
             : 'Start receiving delivery requests',
       ),
-      _card(
-        Switch.adaptive(
-          value: online,
-          onChanged: (value) => setState(() => online = value),
-        ),
-      ),
+      _card(Switch.adaptive(value: online, onChanged: changeAvailability)),
       _button(online ? 'View New Orders' : 'Go Online', () {
         if (online) {
           go('order_request');
         } else {
-          setState(() => online = true);
+          changeAvailability(true);
         }
       }),
-      if (online) _outline('Go Offline', () => setState(() => online = false)),
+      if (online) _outline('Go Offline', () => changeAvailability(false)),
     ],
     'order_request' => [
-      _hero(
-        Icons.notifications_active,
-        'New Delivery Request',
-        'Accept to start this order',
-      ),
-      _summary(
-        'Estimated earnings',
-        '₹72',
-        '2.4 km pickup',
-        '6.8 km',
-        'Delivery',
-      ),
-      _tile(
-        'Pickup',
-        'CityCare Pharmacy, Velachery',
-        Icons.local_pharmacy_outlined,
-      ),
-      _tile('Drop off', 'Ananya R., Adyar', Icons.location_on_outlined),
-      _button('Accept Order', () => go('order_details')),
-      _outline('Reject', () => message('Order rejected')),
+      if (api.enabled && availableOrder == null)
+        _hero(
+          Icons.inbox_outlined,
+          orderLoaded ? 'No New Orders' : 'Checking for Orders',
+          orderLoaded
+              ? 'Go online to receive delivery requests.'
+              : 'Please wait a moment.',
+        )
+      else ...[
+        _hero(
+          Icons.notifications_active,
+          'New Delivery Request',
+          'Accept to start this order',
+        ),
+        _summary(
+          'Estimated earnings',
+          '₹${availableOrder?['fee'] ?? 72}',
+          '${availableOrder?['pickupKm'] ?? 2.4} km pickup',
+          '${availableOrder?['deliveryKm'] ?? 6.8} km',
+          'Delivery',
+        ),
+        _tile(
+          'Pickup',
+          '${availableOrder?['store']?['name'] ?? 'CityCare Pharmacy'}, ${availableOrder?['store']?['area'] ?? 'Velachery'}',
+          Icons.local_pharmacy_outlined,
+        ),
+        _tile(
+          'Drop off',
+          '${availableOrder?['customer']?['name'] ?? 'Ananya R.'}, ${availableOrder?['customer']?['area'] ?? 'Adyar'}',
+          Icons.location_on_outlined,
+        ),
+        _button('Accept Order', () => advance('accepted', 'order_details')),
+        _outline('Reject', () => message('Order rejected')),
+      ],
     ],
     'order_details' => [
       _orderHeader(),
@@ -262,7 +359,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
         '2.4 km · 8 min',
         Icons.local_pharmacy_outlined,
       ),
-      _button('Arrived at Pickup', () => go('pickup_verification')),
+      _button(
+        'Arrived at Pickup',
+        () => advance('at_pickup', 'pickup_verification'),
+      ),
     ],
     'pickup_verification' => [
       _hero(
@@ -294,12 +394,20 @@ class _ModuleScreenState extends State<ModuleScreen> {
         Icons.camera_alt_outlined,
         onTap: () => message('Camera integration coming soon'),
       ),
-      _button('Confirm Pickup', () => go('delivery_navigation')),
+      _button(
+        'Confirm Pickup',
+        () => advance('picked_up', 'delivery_navigation', {
+          'sealIntact': checked,
+        }),
+      ),
     ],
     'delivery_navigation' => [
       _map('To Customer'),
       _tile('Ananya R.', '6.8 km · 18 min', Icons.location_on_outlined),
-      _button('Arrived at Delivery', () => go('delivery_verification')),
+      _button(
+        'Arrived at Delivery',
+        () => advance('at_delivery', 'delivery_verification'),
+      ),
     ],
     'delivery_verification' => [
       _hero(
@@ -322,7 +430,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
           ),
         ),
       ),
-      _button('Complete Delivery', () => go('delivery_success')),
+      _button(
+        'Complete Delivery',
+        () => advance('delivered', 'delivery_success', {'proofType': 'otp'}),
+      ),
       _outline('Unable to Deliver', () => go('failed_delivery')),
     ],
     'delivery_success' => [
@@ -354,7 +465,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Request Return',
         () => selected.isEmpty
             ? message('Select a reason first')
-            : message('Return request recorded'),
+            : runApi(() async {
+                await api.orderAction('failed', {'reason': selected});
+                await api.orderAction('return_requested');
+                if (mounted) message('Return request recorded');
+              }),
       ),
     ],
     'earnings' => [
@@ -506,7 +621,15 @@ class _ModuleScreenState extends State<ModuleScreen> {
       _tile('Navigation App', 'Google Maps', Icons.navigation_outlined),
       _tile('App Update', 'v1.0.0', Icons.system_update_outlined),
       _tile('Privacy & Terms', '', Icons.privacy_tip_outlined),
-      _outline('Logout', () => go('login')),
+      _outline(
+        'Logout',
+        () => runApi(() async {
+          await api.request('POST', '/auth/logout');
+          api.token = null;
+          api.currentOrderId = null;
+          if (mounted) go('login');
+        }),
+      ),
     ],
     _ => [_hero(Icons.dashboard, 'Captain', 'Choose a module')],
   };
@@ -796,6 +919,44 @@ class _ModuleScreenState extends State<ModuleScreen> {
       NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
     ],
   );
+
+  Widget _flowLinks() {
+    final previous = previousModule(widget.id);
+    final next = nextModule(widget.id);
+    return Padding(
+      padding: const EdgeInsets.only(top: 28, bottom: 16),
+      child: Row(
+        children: [
+          if (previous != null)
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(
+                  context,
+                ).pushReplacementNamed('/${previous.id}'),
+                icon: const Icon(Icons.arrow_back, size: 18),
+                label: Text(
+                  'Previous: ${previous.title}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          if (previous != null && next != null) const SizedBox(width: 10),
+          if (next != null)
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pushReplacementNamed('/${next.id}'),
+                icon: const Icon(Icons.arrow_forward, size: 18),
+                label: Text(
+                  'Next: ${next.title}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   void _showModules(BuildContext context) => showModalBottomSheet<void>(
     context: context,

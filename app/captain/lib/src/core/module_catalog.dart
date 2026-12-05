@@ -69,3 +69,18 @@ const captainModules = <CaptainModule>[
 
 CaptainModule moduleById(String id) =>
     captainModules.firstWhere((module) => module.id == id);
+
+int moduleIndex(String id) =>
+    captainModules.indexWhere((module) => module.id == id);
+
+CaptainModule? previousModule(String id) {
+  final index = moduleIndex(id);
+  return index > 0 ? captainModules[index - 1] : null;
+}
+
+CaptainModule? nextModule(String id) {
+  final index = moduleIndex(id);
+  return index >= 0 && index < captainModules.length - 1
+      ? captainModules[index + 1]
+      : null;
+}
