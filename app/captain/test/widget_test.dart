@@ -2,8 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:captain/src/app.dart';
 import 'package:captain/src/core/module_catalog.dart';
+import 'package:captain/src/features/errors/error_screen.dart';
 
 void main() {
+  testWidgets('error illustrations render on their routes', (tester) async {
+    await tester.pumpWidget(const CaptainApp());
+    for (final kind in CaptainErrorKind.values) {
+      final navigator = Navigator.of(
+        tester.element(find.byType(Scaffold).first),
+      );
+      final path = switch (kind) {
+        CaptainErrorKind.applicationCrash => 'application_crash',
+        CaptainErrorKind.locationOff => 'location_off',
+        CaptainErrorKind.network => 'network',
+        CaptainErrorKind.permissionDenied => 'permission_denied',
+        CaptainErrorKind.server => 'server',
+        CaptainErrorKind.sessionExpired => 'session_expired',
+      };
+      navigator.pushNamed('/error/$path');
+      await tester.pumpAndSettle();
+      expect(find.text(kind.title), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              (widget.image as AssetImage).assetName == kind.image,
+        ),
+        findsOneWidget,
+      );
+      navigator.pop();
+      await tester.pumpAndSettle();
+    }
+  });
   testWidgets('four onboarding pages lead to login', (tester) async {
     await tester.pumpWidget(const CaptainApp());
     expect(find.text('Deliver Medicines\nSafely & On Time'), findsOneWidget);

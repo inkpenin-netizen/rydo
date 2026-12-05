@@ -1,6 +1,20 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:http/http.dart' as http;
+
+class CaptainApiException implements Exception {
+  const CaptainApiException(
+    this.message, {
+    this.statusCode,
+    this.isNetwork = false,
+  });
+  final String message;
+  final int? statusCode;
+  final bool isNetwork;
+  @override
+  String toString() => message;
+}
 
 class CaptainApi {
   CaptainApi._();
@@ -32,9 +46,28 @@ class CaptainApi {
           .timeout(const Duration(seconds: 15));
       final decoded = jsonDecode(await result.stream.bytesToString());
       if (result.statusCode >= 400) {
-        throw Exception(decoded is Map ? decoded['error'] : 'Request failed');
+        if (result.statusCode == 401) {
+          token = null;
+          currentOrderId = null;
+        }
+        throw CaptainApiException(
+          decoded is Map
+              ? '${decoded['error'] ?? 'Request failed'}'
+              : 'Request failed',
+          statusCode: result.statusCode,
+        );
       }
       return decoded;
+    } on http.ClientException catch (_) {
+      throw const CaptainApiException(
+        'Check your connection and try again.',
+        isNetwork: true,
+      );
+    } on TimeoutException catch (_) {
+      throw const CaptainApiException(
+        'The connection timed out.',
+        isNetwork: true,
+      );
     } finally {
       client.close();
     }
@@ -72,6 +105,9 @@ class CaptainApi {
     currentOrderId = order['id'] as String?;
     return order;
   }
+
+  Future<Map<String, dynamic>?> createTestOrder() async =>
+      (await request('POST', '/dev/orders', {})) as Map<String, dynamic>?;
 
   Future<void> orderAction(String action, [Map<String, dynamic>? data]) async {
     if (enabled && currentOrderId == null) {

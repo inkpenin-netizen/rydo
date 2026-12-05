@@ -33,6 +33,27 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    let captainAudioContext;
+    window.captainPrepareOrderAlert = function () {
+      captainAudioContext ??= new (window.AudioContext || window.webkitAudioContext)();
+      captainAudioContext.resume();
+    };
+    window.captainPlayOrderAlert = function () {
+      if (captainAudioContext && captainAudioContext.state === 'running') {
+        const oscillator = captainAudioContext.createOscillator();
+        const gain = captainAudioContext.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.16, captainAudioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, captainAudioContext.currentTime + 0.45);
+        oscillator.connect(gain).connect(captainAudioContext.destination);
+        oscillator.start();
+        oscillator.stop(captainAudioContext.currentTime + 0.45);
+      }
+      if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
+    };
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

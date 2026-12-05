@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+
+import 'order_alert.dart';
 
 import 'module_catalog.dart';
 import 'captain_api.dart';
@@ -29,6 +33,16 @@ class _ModuleScreenState extends State<ModuleScreen> {
   Map<String, dynamic>? dashboardData;
   Map<String, dynamic>? availableOrder;
   bool orderLoaded = false;
+  Timer? orderTimer;
+  String? alertedOrderId;
+  static const demoOrder = <String, dynamic>{
+    'id': 'ORD-98214',
+    'fee': 72,
+    'pickupKm': 2.4,
+    'deliveryKm': 6.8,
+    'store': {'name': 'CityCare Pharmacy', 'area': 'Velachery'},
+    'customer': {'name': 'Ananya R.', 'area': 'Adyar'},
+  };
 
   @override
   void initState() {
@@ -41,8 +55,20 @@ class _ModuleScreenState extends State<ModuleScreen> {
             dashboardData = data;
             online = data['online'] == true;
           });
+          if (online) await refreshOrder();
         }
       });
+    }
+    if (widget.id == 'dashboard') {
+      if (api.enabled) {
+        refreshOrder();
+        orderTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+          if (ModalRoute.of(context)?.isCurrent == true) refreshOrder();
+        });
+      } else {
+        availableOrder = demoOrder;
+        orderLoaded = true;
+      }
     }
     if (widget.id == 'order_request' && api.enabled) {
       runApi(() async {
@@ -59,6 +85,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   @override
   void dispose() {
+    orderTimer?.cancel();
     phone.dispose();
     otp.dispose();
     name.dispose();
@@ -77,7 +104,21 @@ class _ModuleScreenState extends State<ModuleScreen> {
     try {
       await action();
     } catch (error) {
-      if (mounted) message(error.toString().replaceFirst('Exception: ', ''));
+      if (!mounted) return;
+      if (error is CaptainApiException) {
+        final route = error.isNetwork
+            ? '/error/network'
+            : error.statusCode == 401
+            ? '/error/session_expired'
+            : (error.statusCode ?? 0) >= 500
+            ? '/error/server'
+            : null;
+        if (route != null) {
+          Navigator.of(context).pushNamed(route);
+          return;
+        }
+      }
+      message(error.toString().replaceFirst('Exception: ', ''));
     }
   }
 
@@ -91,9 +132,40 @@ class _ModuleScreenState extends State<ModuleScreen> {
   });
 
   Future<void> changeAvailability(bool value) => runApi(() async {
+    if (value) prepareOrderAlert();
     await api.setAvailability(value);
-    if (mounted) setState(() => online = value);
+    if (mounted) {
+      setState(() => online = value);
+      if (value && widget.id == 'dashboard') {
+        if (api.enabled) {
+          await refreshOrder();
+        } else if (availableOrder != null) {
+          playOrderAlert();
+        }
+      }
+    }
   });
+
+  Future<void> refreshOrder() async {
+    if (!mounted || !api.enabled || api.token == null || !online) {
+      return;
+    }
+    try {
+      final order = await api.loadAvailableOrder();
+      if (!mounted) return;
+      final id = order?['id'] as String?;
+      if (id != null && id != alertedOrderId) {
+        alertedOrderId = id;
+        playOrderAlert();
+      }
+      setState(() {
+        availableOrder = order;
+        orderLoaded = true;
+      });
+    } catch (error) {
+      if (mounted) message(error.toString());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,11 +316,69 @@ class _ModuleScreenState extends State<ModuleScreen> {
         Icons.circle,
         trailing: Switch(value: online, onChanged: changeAvailability),
       ),
+      if (!api.enabled)
+        _tile(
+          'Demo mode',
+          'Run with CAPTAIN_API_URL to receive live orders',
+          Icons.info_outline,
+        ),
+      if (api.enabled && api.token == null)
+        _tile(
+          'Sign in required',
+          'Sign in to receive orders',
+          Icons.login,
+          onTap: () => go('login'),
+        ),
+      if (online && availableOrder != null)
+        _card(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'New Delivery Request',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: captainNavy,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text('${availableOrder?['id']}  ·  ₹${availableOrder?['fee']}'),
+              Text(
+                '${availableOrder?['store']?['name']} → ${availableOrder?['customer']?['area']}',
+              ),
+              _button('View Order', () => go('order_request')),
+            ],
+          ),
+        ),
+      if (api.enabled && online && availableOrder == null)
+        _tile(
+          'Waiting for orders',
+          orderLoaded
+              ? 'No new orders yet. Checking every 10 seconds.'
+              : 'Checking for orders...',
+          Icons.inbox_outlined,
+        ),
+      if (api.enabled && api.token != null)
+        _outline('Enable order sound', prepareOrderAlert),
+      if (api.enabled && api.token != null)
+        _outline(
+          'Create test order',
+          () => runApi(() async {
+            prepareOrderAlert();
+            await api.createTestOrder();
+            if (mounted) {
+              await refreshOrder();
+              final data = await api.dashboard();
+              if (mounted) setState(() => dashboardData = data);
+            }
+          }),
+        ),
       _summary(
         'Today’s Summary',
-        '${dashboardData?['deliveries'] ?? 12}',
+        '${dashboardData?['deliveries'] ?? (api.enabled ? 0 : 12)}',
         'Deliveries',
-        '₹${dashboardData?['earnings'] ?? '1,260'}',
+        '₹${dashboardData?['earnings'] ?? (api.enabled ? 0 : '1,260')}',
         'Earnings',
       ),
       Row(
@@ -354,6 +484,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
     ],
     'pickup_navigation' => [
       _map('To Pickup Location'),
+      _outline('Location turned off?', () => go('error/location_off')),
+      _outline(
+        'Location permission denied?',
+        () => go('error/permission_denied'),
+      ),
       _tile(
         'CityCare Pharmacy',
         '2.4 km · 8 min',
@@ -403,6 +538,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
     ],
     'delivery_navigation' => [
       _map('To Customer'),
+      _outline('Location turned off?', () => go('error/location_off')),
+      _outline(
+        'Location permission denied?',
+        () => go('error/permission_denied'),
+      ),
       _tile('Ananya R.', '6.8 km · 18 min', Icons.location_on_outlined),
       _button(
         'Arrived at Delivery',

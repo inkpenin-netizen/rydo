@@ -49,6 +49,10 @@ test('captain onboarding and delivery lifecycle', async () => {
   assert.equal((await call('GET', '/api/v1/orders', undefined, token)).data.length, 0);
   assert.equal((await call('PATCH', '/api/v1/captain/availability', { online: true }, token)).status, 200);
   assert.equal((await call('GET', '/api/v1/orders', undefined, token)).data.length, 1);
+  const testOrder = await call('POST', '/api/v1/dev/orders', {}, token);
+  assert.equal(testOrder.status, 201);
+  assert.equal(testOrder.data.status, 'requested');
+  assert.equal((await call('GET', '/api/v1/orders?status=requested', undefined, token)).data.length, 2);
   const route = '/api/v1/orders/ORD-98214/actions/';
   assert.equal((await call('POST', route + 'delivered', { proofType: 'otp' }, token)).status, 409);
   for (const action of ['accepted', 'at_pickup']) assert.equal((await call('POST', route + action, {}, token)).status, 200);

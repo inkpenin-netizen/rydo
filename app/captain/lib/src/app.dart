@@ -23,6 +23,7 @@ import 'features/support/support_screen.dart';
 import 'features/safety/safety_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/errors/error_screen.dart';
 
 class CaptainApp extends StatelessWidget {
   const CaptainApp({super.key});
@@ -60,6 +61,18 @@ class CaptainApp extends StatelessWidget {
       '/safety': (_) => const SafetyScreen(),
       '/profile': (_) => const ProfileScreen(),
       '/settings': (_) => const SettingsScreen(),
+      '/error/network': (_) =>
+          const CaptainErrorScreen(kind: CaptainErrorKind.network),
+      '/error/server': (_) =>
+          const CaptainErrorScreen(kind: CaptainErrorKind.server),
+      '/error/session_expired': (_) =>
+          const CaptainErrorScreen(kind: CaptainErrorKind.sessionExpired),
+      '/error/location_off': (_) =>
+          const CaptainErrorScreen(kind: CaptainErrorKind.locationOff),
+      '/error/permission_denied': (_) =>
+          const CaptainErrorScreen(kind: CaptainErrorKind.permissionDenied),
+      '/error/application_crash': (_) =>
+          const CaptainErrorScreen(kind: CaptainErrorKind.applicationCrash),
     },
   );
 }

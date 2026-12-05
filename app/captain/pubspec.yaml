@@ -57,6 +57,7 @@ flutter:
     - assets/images/medical_shop.png
     - assets/images/delivery_navigation.png
     - assets/images/captain_earnings.png
+    - assets/images/errors/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

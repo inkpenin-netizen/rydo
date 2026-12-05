@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'src/app.dart';
 import 'src/core/captain_api.dart';
+import 'src/features/errors/error_screen.dart';
 
 void main() {
   if (kReleaseMode) {
@@ -10,5 +11,6 @@ void main() {
       throw StateError('Release builds require an HTTPS CAPTAIN_API_URL.');
     }
   }
+  ErrorWidget.builder = (_) => const CaptainCrashFallback();
   runApp(const CaptainApp());
 }

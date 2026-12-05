@@ -71,6 +71,14 @@ export function createApp(store) {
         return json(res, 200, { online: captain.online, newOrders: listOrders(store, captain, 'requested').length, inProgress: own.filter((order) => !['delivered', 'failed', 'return_requested'].includes(order.status)).length, deliveries: own.filter((order) => order.status === 'delivered').length, earnings: own.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + order.fee, 0) });
       }
       if (method === 'GET' && path === '/api/v1/orders') return json(res, 200, listOrders(store, captain, req.query.status));
+      if (method === 'POST' && path === '/api/v1/dev/orders') {
+        const order = store.update((data) => {
+          const entry = { id: `ORD-${Date.now()}`, status: 'requested', captainId: null, store: { name: 'CityCare Pharmacy', area: 'Velachery' }, customer: { name: 'Ananya R.', area: 'Adyar' }, items: 3, pickupKm: 2.4, deliveryKm: 6.8, fee: 72, createdAt: new Date().toISOString(), events: [] };
+          data.orders.push(entry);
+          return entry;
+        });
+        return json(res, 201, order);
+      }
       const orderMatch = path.match(/^\/api\/v1\/orders\/([^/]+)(?:\/actions\/([^/]+))?$/);
       if (orderMatch && method === 'GET' && !orderMatch[2]) return json(res, 200, orderFor(store, captain, orderMatch[1]));
       if (orderMatch && method === 'POST' && orderMatch[2]) return json(res, 200, moveOrder(store, captain, orderMatch[1], orderMatch[2], body));

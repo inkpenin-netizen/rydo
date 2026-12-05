@@ -20,6 +20,7 @@ All paths except `/health` and the OTP routes require `Authorization: Bearer <to
 | Sign-in | `POST /api/v1/auth/otp/request`, `POST /api/v1/auth/otp/verify`, `POST /api/v1/auth/logout` |
 | Captain | `GET/PATCH /api/v1/captain/me`, `PATCH /api/v1/captain/availability`, `PUT /api/v1/captain/vehicle`, `PUT /api/v1/captain/kyc`, `GET/PATCH /api/v1/captain/settings` |
 | Work | `GET /api/v1/dashboard`, `GET /api/v1/orders`, `GET /api/v1/orders/:id`, `POST /api/v1/orders/:id/actions/:action` |
+| Local testing | `POST /api/v1/dev/orders` creates a new sample requested order for a signed-in captain |
 | Account | `GET /api/v1/earnings`, `GET /api/v1/wallet`, `GET /api/v1/notifications` |
 | Support | `GET/POST /api/v1/support/tickets`, `POST /api/v1/safety/incidents` |
 
