@@ -1,16 +1,7 @@
-# captain
+# MediRoute Captain
 
-A new Flutter project.
+Flutter UI for the Captain delivery app. Run with `flutter run` from this directory.
 
-## Getting Started
+The 24 screens are in `lib/src/features/`, one folder per module. Shared screen components and the module catalog are in `lib/src/core/`. The onboarding screen opens login, and the demo flow continues through registration, KYC, vehicle setup, dashboard, and the pickup/delivery steps. The app bar's grid button opens every module for review.
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+This is a UI prototype with sample order, earnings, and profile data. OTP, documents, QR scanning, maps, payments, SOS, and support require backend or device integrations before production use.
