@@ -6,7 +6,7 @@ The Captain app is a working UI prototype with a local Express API. It is **not 
 
 - Flutter analysis and widget tests pass, including onboarding, all 24 module routes, and Google Maps destination validation.
 - Express API tests pass for sign-in, authorization, the full delivery transition sequence, earnings, captain data isolation, simultaneous acceptance, support tickets, and incident reports.
-- A web release build compiles from the Captain project. Release startup requires an HTTPS `CAPTAIN_API_URL`.
+- A web release build compiles from the Captain project. Release builds without `CAPTAIN_API_URL` open in demo mode; connecting a release build to an API requires an HTTPS URL.
 - The API correctly refuses to start with `NODE_ENV=production`.
 - An Android release APK builds locally with Flutter configured to use the JDK bundled with Android Studio (`flutter config --jdk-dir=D:/Androidstudio/jbr`). This verifies compilation, not production signing or device behavior.
 

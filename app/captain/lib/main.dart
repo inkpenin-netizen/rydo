@@ -7,8 +7,8 @@ import 'src/features/errors/error_screen.dart';
 void main() {
   if (kReleaseMode) {
     final apiUrl = CaptainApi.baseUrl;
-    if (apiUrl.isEmpty || Uri.tryParse(apiUrl)?.scheme != 'https') {
-      throw StateError('Release builds require an HTTPS CAPTAIN_API_URL.');
+    if (apiUrl.isNotEmpty && Uri.tryParse(apiUrl)?.scheme != 'https') {
+      throw StateError('Release builds require an HTTPS CAPTAIN_API_URL when an API is configured.');
     }
   }
   ErrorWidget.builder = (_) => const CaptainCrashFallback();

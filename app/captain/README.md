@@ -32,4 +32,4 @@ Sign in, turn **Online** on from Home, and leave Home open. It checks for reques
 
 The default `flutter run` starts in demo mode and cannot receive API orders. For a browser, run with `--dart-define=CAPTAIN_API_URL=http://localhost:3001` and start the API. The development server accepts Flutter web on changing localhost ports. Restart Flutter after changing a dart define.
 
-Release startup requires an HTTPS `CAPTAIN_API_URL` and cannot run in demo mode. The current development API refuses `NODE_ENV=production`; see `PRODUCTION_READINESS.md` at the repository root before attempting a release.
+An APK built without `CAPTAIN_API_URL` opens in demo mode with sample data and cannot receive live orders. A release build connected to an API requires an HTTPS `CAPTAIN_API_URL`. The current development API refuses `NODE_ENV=production`; see `PRODUCTION_READINESS.md` at the repository root before attempting a production release.
