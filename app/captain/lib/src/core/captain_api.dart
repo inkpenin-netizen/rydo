@@ -93,21 +93,69 @@ class CaptainApi {
   Future<Map<String, dynamic>?> dashboard() async =>
       (await request('GET', '/dashboard')) as Map<String, dynamic>?;
 
+  Future<Map<String, dynamic>?> earnings() async =>
+      (await request('GET', '/earnings')) as Map<String, dynamic>?;
+
+  Future<Map<String, dynamic>?> wallet() async =>
+      (await request('GET', '/wallet')) as Map<String, dynamic>?;
+
+  Future<Map<String, dynamic>?> profile() async =>
+      (await request('GET', '/captain/me')) as Map<String, dynamic>?;
+
+  Future<Map<String, dynamic>?> updateProfile(
+    Map<String, dynamic> changes,
+  ) async =>
+      (await request('PATCH', '/captain/me', changes)) as Map<String, dynamic>?;
+
+  Future<void> deleteAccount() async {
+    await request('DELETE', '/captain/me');
+    token = null;
+    currentOrderId = null;
+  }
+
+  Future<Map<String, dynamic>?> settings() async =>
+      (await request('GET', '/captain/settings')) as Map<String, dynamic>?;
+
+  Future<Map<String, dynamic>?> updateSettings(
+    Map<String, dynamic> changes,
+  ) async =>
+      (await request('PATCH', '/captain/settings', changes))
+          as Map<String, dynamic>?;
+
+  Future<List<dynamic>> supportTickets() async =>
+      (await request('GET', '/support/tickets')) as List<dynamic>? ?? [];
+
+  Future<void> createSupportTicket(String subject, String message) async =>
+      request('POST', '/support/tickets', {
+        'subject': subject,
+        'message': message,
+      });
+
+  Future<List<dynamic>> orderHistory() async =>
+      (await request('GET', '/orders')) as List<dynamic>? ?? [];
+
   Future<Map<String, dynamic>?> loadAvailableOrder() async {
     final result = await request('GET', '/orders?status=requested');
     if (result == null) return null;
     final orders = result as List<dynamic>;
-    if (orders.isEmpty) {
-      currentOrderId = null;
-      return null;
-    }
+    if (orders.isEmpty) return null;
     final order = Map<String, dynamic>.from(orders.first as Map);
-    currentOrderId = order['id'] as String?;
     return order;
+  }
+
+  Future<void> acceptOrder(String orderId) async {
+    await request('POST', '/orders/$orderId/actions/accepted', {});
+    currentOrderId = orderId;
   }
 
   Future<Map<String, dynamic>?> createTestOrder() async =>
       (await request('POST', '/dev/orders', {})) as Map<String, dynamic>?;
+
+  Future<Map<String, dynamic>?> loadCurrentOrder() async {
+    if (currentOrderId == null) return null;
+    return (await request('GET', '/orders/$currentOrderId'))
+        as Map<String, dynamic>?;
+  }
 
   Future<void> orderAction(String action, [Map<String, dynamic>? data]) async {
     if (enabled && currentOrderId == null) {

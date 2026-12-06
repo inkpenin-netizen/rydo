@@ -4,24 +4,26 @@ The Captain app is a working UI prototype with a local Express API. It is **not 
 
 ## Verified locally
 
-- Flutter analysis and widget tests pass, including the four onboarding pages and navigation through all 24 modules.
-- Express API tests pass for sign-in, authorization, order transitions, validation, data isolation, support tickets, and incident reports.
-- A web build compiles from the Captain project. Release startup now requires an HTTPS `CAPTAIN_API_URL`.
+- Flutter analysis and widget tests pass, including onboarding, all 24 module routes, and Google Maps destination validation.
+- Express API tests pass for sign-in, authorization, the full delivery transition sequence, earnings, captain data isolation, simultaneous acceptance, support tickets, and incident reports.
+- A web release build compiles from the Captain project. Release startup requires an HTTPS `CAPTAIN_API_URL`.
+- The API correctly refuses to start with `NODE_ENV=production`.
 - An Android build could not be verified in this environment because Java/JAVA_HOME is unavailable.
 
 ## Launch blockers
 
 | Area | Current state | Required before launch |
 | --- | --- | --- |
-| Sign-in | Development OTP is returned by the API; no SMS sender | SMS provider, abuse controls, persistent OTP challenges, secure session lifecycle |
+| Sign-in | Development OTP is returned by the API; no SMS sender. Basic rate limits and seven-day sessions exist. | SMS provider, persistent OTP challenges, production abuse controls and session operations |
 | Delivery proof | API accepts a `proofType` value without verifying a customer OTP or signature | Customer-issued proof, verification, audit trail, dispute handling |
-| Orders | A sample order is created in the local JSON store; screens still contain sample details | Medical store and customer order creation, assignment, live order data across every screen |
+| Orders | A sample order is created in the local JSON store. Order details and delivery success use accepted-order data; several other screens still show sample details. | Medical store and customer order creation, assignment, live data across every screen |
 | Storage | Single-process JSON file contains captain details and KYC IDs | Transactional database, encryption, backups, migrations, retention policy |
 | KYC | IDs are stored as plain metadata; no review or file verification | Secure document upload, reviewer workflow, status enforcement |
-| Navigation | Map artwork is a placeholder | Mapping provider, location permissions, route and tracking logic |
-| Earnings and payouts | Calculated sample earnings; no payout provider | Ledger, reconciled wallet, payout provider, tax/accounting rules |
+| Navigation | Pickup and delivery can open Google Maps directions from an accepted order. The sample customer has no precise address; no in-app tracking exists. | Accurate coordinates or addresses on every order, location permission and tracking workflow |
+| Earnings and payouts | Earnings, history and wallet balance load API data; the balance is derived from delivered order fees, and no payouts exist. | Ledger, reconciled wallet, payout provider, tax/accounting rules |
 | Safety | SOS button has no emergency dispatch | Emergency contacts, escalation service, real-world operating procedure |
 | Support and notifications | Tickets can be stored; delivery and notification services are absent | Support operations, push notifications, escalation and monitoring |
+| Profile and account controls | Name, email, city, photo, notification preference, and development account deletion work. Photos live in the JSON store; deletion unlinks completed orders. | Secure media storage, data retention and export process, account recovery, operator-reviewed privacy policy and disclaimer |
 | Release | No production configuration or deployment pipeline | HTTPS endpoint, secrets, observability, mobile signing, device testing, release gates |
 
 ## Current development setup

@@ -1,0 +1,5 @@
+Generated with the built-in image_gen tool.
+
+captain_kyc.png: Wide hero illustration for a medicine delivery captain KYC page. Friendly 3D cartoon, white background, teal helmet and polo, Indian delivery captain with phone and thumbs-up, blue KYC clipboard, green verification shield, pale cyan skyline and green plants. No UI or buttons.
+
+identity_proof.png: Wide Identity Proof hero illustration. Friendly polished 3D cartoon, white background, pale cyan skyline, tilted generic identity card with blue portrait and orange/green accents, blue card behind, green shield and white checkmark, green plants. No readable personal data, government logos, UI or buttons.

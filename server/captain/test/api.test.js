@@ -9,10 +9,12 @@ import { createApp } from '../src/app.js';
 let server;
 let base;
 let directory;
+let testStore;
 
 before(async () => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'captain-api-'));
-  const app = createApp(new Store(path.join(directory, 'data.json')));
+  testStore = new Store(path.join(directory, 'data.json'));
+  const app = createApp(testStore);
   server = await new Promise((resolve) => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
   });
@@ -85,12 +87,91 @@ test('validation and captain data isolation', async () => {
   const login = await call('POST', '/api/v1/auth/otp/verify', { phone: '9876543211', code: otp.data.devOtp });
   const token = login.data.token;
   assert.equal((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).status, 404);
+  assert.equal((await call('GET', '/api/v1/earnings', undefined, token)).data.total, 0);
+  assert.equal((await call('GET', '/api/v1/wallet', undefined, token)).data.balance, 0);
   assert.equal((await call('PATCH', '/api/v1/captain/me', { name: 'Safe Name', email: '' }, token)).status, 400);
   assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).data.name, '');
   assert.equal((await call('PATCH', '/api/v1/captain/settings', { language: 'Hindi', notifications: 'yes' }, token)).status, 400);
   assert.equal((await call('GET', '/api/v1/captain/settings', undefined, token)).data.language, 'English');
+  assert.equal((await call('PATCH', '/api/v1/captain/settings', { notifications: false }, token)).data.notifications, false);
+  assert.equal((await call('GET', '/api/v1/captain/settings', undefined, token)).data.notifications, false);
   const ticket = await call('POST', '/api/v1/support/tickets', { subject: 'Order question', message: 'Please help' }, token);
   assert.equal(ticket.status, 201);
   assert.equal((await call('GET', '/api/v1/support/tickets', undefined, token)).data.length, 1);
   assert.equal((await call('POST', '/api/v1/safety/incidents', { description: 'Road closure' }, token)).status, 201);
+  assert.equal((await call('PATCH', '/api/v1/captain/me', { photoData: 'data:image/png;base64,AAAA' }, token)).status, 400);
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9KfS8AAAAASUVORK5CYII=';
+  assert.equal((await call('PATCH', '/api/v1/captain/me', { photoData: png, name: 'Safe Name' }, token)).status, 200);
+  assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).data.photoData, png);
+  assert.equal((await call('DELETE', '/api/v1/captain/me', undefined, token)).status, 200);
+  assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).status, 401);
+  assert.equal(testStore.data.captains.some((entry) => entry.phone === '9876543211'), false);
+  assert.equal(testStore.data.tickets.some((entry) => entry.id === ticket.data.id), false);
+});
+
+test('simultaneous acceptance assigns an order to exactly one captain', async () => {
+  async function onlineCaptain(phone) {
+    const otp = await call('POST', '/api/v1/auth/otp/request', { phone });
+    const login = await call('POST', '/api/v1/auth/otp/verify', { phone, code: otp.data.devOtp });
+    const token = login.data.token;
+    await call('PATCH', '/api/v1/captain/availability', { online: true }, token);
+    return { token, id: login.data.captain.id };
+  }
+
+  const [first, second] = await Promise.all([
+    onlineCaptain('9876543212'), onlineCaptain('9876543213'),
+  ]);
+  const created = await call('POST', '/api/v1/dev/orders', {}, first.token);
+  const route = `/api/v1/orders/${created.data.id}/actions/accepted`;
+  const [a, b] = await Promise.all([
+    call('POST', route, {}, first.token),
+    call('POST', route, {}, second.token),
+  ]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409]);
+  const winner = a.status === 200 ? first : second;
+  const loser = a.status === 200 ? second : first;
+  assert.equal((a.status === 200 ? a : b).data.captainId, winner.id);
+  assert.equal((await call('DELETE', '/api/v1/captain/me', undefined, winner.token)).status, 409);
+  assert.match((a.status === 409 ? a : b).data.error, /already accepted/);
+  assert.equal((await call('GET', `/api/v1/orders/${created.data.id}`, undefined, loser.token)).status, 404);
+  assert.equal((await call('GET', '/api/v1/orders?status=requested', undefined, loser.token))
+    .data.some((order) => order.id === created.data.id), false);
+});
+
+test('account deletion after delivery removes identity but keeps an unlinked order record', async () => {
+  const phone = '9876543214';
+  const otp = await call('POST', '/api/v1/auth/otp/request', { phone });
+  const login = await call('POST', '/api/v1/auth/otp/verify', { phone, code: otp.data.devOtp });
+  const token = login.data.token;
+  const captainId = login.data.captain.id;
+  await call('PATCH', '/api/v1/captain/availability', { online: true }, token);
+  const created = await call('POST', '/api/v1/dev/orders', {}, token);
+  const route = `/api/v1/orders/${created.data.id}/actions/`;
+  for (const action of ['accepted', 'at_pickup']) {
+    assert.equal((await call('POST', route + action, {}, token)).status, 200);
+  }
+  assert.equal((await call('POST', route + 'picked_up', { sealIntact: true }, token)).status, 200);
+  assert.equal((await call('POST', route + 'at_delivery', {}, token)).status, 200);
+  assert.equal((await call('POST', route + 'delivered', { proofType: 'otp' }, token)).status, 200);
+  assert.equal((await call('DELETE', '/api/v1/captain/me', undefined, token)).status, 200);
+  assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).status, 401);
+  assert.equal(testStore.data.captains.some((entry) => entry.id === captainId), false);
+  const record = testStore.data.orders.find((entry) => entry.id === created.data.id);
+  assert.equal(record.captainId, null);
+  assert.equal(record.captainDeleted, true);
+});
+
+test('API sends protective headers and limits repeated OTP requests', async () => {
+  const response = await fetch(base + '/health');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(response.headers.get('x-frame-options'), 'DENY');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal((await call('GET', '/api/v1/captain/me', undefined, 'bad-token')).status, 401);
+  let limited = false;
+  for (let i = 0; i < 21; i++) {
+    const result = await call('POST', '/api/v1/auth/otp/request', { phone: 'invalid' });
+    if (result.status === 429) { limited = true; break; }
+    assert.equal(result.status, 400);
+  }
+  assert.equal(limited, true);
 });

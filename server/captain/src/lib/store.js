@@ -19,7 +19,7 @@ const sampleOrder = () => ({
 export class Store {
   constructor(file) {
     this.file = file;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
     this.data = fs.existsSync(file)
       ? JSON.parse(fs.readFileSync(file, 'utf8'))
       : { captains: [], sessions: [], orders: [sampleOrder()], tickets: [], incidents: [], notifications: [] };
@@ -28,8 +28,12 @@ export class Store {
 
   save() {
     const temp = `${this.file}.${randomUUID()}.tmp`;
-    fs.writeFileSync(temp, JSON.stringify(this.data, null, 2));
-    fs.renameSync(temp, this.file);
+    try {
+      fs.writeFileSync(temp, JSON.stringify(this.data, null, 2), { mode: 0o600 });
+      fs.renameSync(temp, this.file);
+    } finally {
+      if (fs.existsSync(temp)) fs.unlinkSync(temp);
+    }
   }
 
   update(fn) {

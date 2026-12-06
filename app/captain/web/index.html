@@ -34,6 +34,16 @@
 </head>
 <body>
   <script>
+    window.captainOpenPhone = function (phone) {
+      if (!/^\+?[0-9]{7,15}$/.test(phone)) return false;
+      window.location.href = 'tel:' + phone;
+      return true;
+    };
+    window.captainOpenGoogleMaps = function (url) {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || parsed.hostname !== 'www.google.com' || parsed.pathname !== '/maps/dir/') return false;
+      return window.open(parsed.href, '_blank', 'noopener,noreferrer') !== null;
+    };
     let captainAudioContext;
     window.captainPrepareOrderAlert = function () {
       captainAudioContext ??= new (window.AudioContext || window.webkitAudioContext)();

@@ -24,10 +24,13 @@ import 'features/support/support_screen.dart';
 import 'features/safety/safety_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/settings/legal_info_screen.dart';
 import 'features/errors/error_screen.dart';
+import 'features/splash/splash_screen.dart';
 
 class CaptainApp extends StatelessWidget {
-  const CaptainApp({super.key});
+  const CaptainApp({super.key, this.showSplash = true});
+  final bool showSplash;
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'MediRoute Captain',
@@ -47,7 +50,7 @@ class CaptainApp extends StatelessWidget {
       ),
       useMaterial3: true,
     ),
-    home: const OnboardingScreen(),
+    home: showSplash ? const SplashScreen() : const OnboardingScreen(),
     routes: {
       '/onboarding': (_) => const OnboardingScreen(),
       '/login': (_) => const LoginScreen(),
@@ -73,6 +76,8 @@ class CaptainApp extends StatelessWidget {
       '/safety': (_) => const SafetyScreen(),
       '/profile': (_) => const ProfileScreen(),
       '/settings': (_) => const SettingsScreen(),
+      '/privacy': (_) => const LegalInfoScreen(disclaimer: false),
+      '/disclaimer': (_) => const LegalInfoScreen(disclaimer: true),
       '/error/network': (_) =>
           const CaptainErrorScreen(kind: CaptainErrorKind.network),
       '/error/server': (_) =>

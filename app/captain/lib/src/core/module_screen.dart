@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'order_alert.dart';
+import 'google_maps_navigation.dart';
 import 'app_palette.dart';
 
 import 'module_catalog.dart';
 import 'captain_api.dart';
+import '../features/dashboard/home_dashboard_view.dart';
+import '../features/order_details/delivery_task_view.dart';
 
 const captainBlue = AppPalette.navy;
 const captainNavy = AppPalette.ink;
@@ -32,17 +35,38 @@ class _ModuleScreenState extends State<ModuleScreen> {
   final city = TextEditingController();
   final api = CaptainApi.instance;
   Map<String, dynamic>? dashboardData;
+  Map<String, dynamic>? dashboardProfile;
   Map<String, dynamic>? availableOrder;
+  Map<String, dynamic>? activeOrder;
+  Map<String, dynamic>? earningsData;
+  Map<String, dynamic>? walletData;
+  List<Map<String, dynamic>> historyOrders = [];
   bool orderLoaded = false;
   Timer? orderTimer;
+  Timer? alertTimer;
   String? alertedOrderId;
+  String? declinedOrderId;
+  bool acceptingOrder = false;
   static const demoOrder = <String, dynamic>{
     'id': 'ORD-98214',
     'fee': 72,
+    'status': 'accepted',
+    'items': 3,
+    'estimatedMinutes': 18,
+    'createdAt': 'demo',
     'pickupKm': 2.4,
     'deliveryKm': 6.8,
-    'store': {'name': 'CityCare Pharmacy', 'area': 'Velachery'},
-    'customer': {'name': 'Ananya R.', 'area': 'Adyar'},
+    'store': {
+      'name': 'CityCare Pharmacy',
+      'area': 'Velachery',
+      'address': 'Velachery Main Road, Chennai – 600042',
+    },
+    'customer': {
+      'name': 'Ananya R.',
+      'area': 'Adyar',
+      'address':
+          'No. 12, Lake View Apartments, B-Block, Velachery, Chennai – 600042',
+    },
   };
 
   @override
@@ -62,12 +86,15 @@ class _ModuleScreenState extends State<ModuleScreen> {
     }
     if (widget.id == 'dashboard') {
       if (api.enabled) {
+        refreshDashboard();
         refreshOrder();
-        orderTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+        orderTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+          setState(() {});
           if (ModalRoute.of(context)?.isCurrent == true) refreshOrder();
         });
       } else {
-        availableOrder = demoOrder;
+        online = true;
+        activeOrder = {...demoOrder, 'status': 'accepted'};
         orderLoaded = true;
       }
     }
@@ -79,6 +106,68 @@ class _ModuleScreenState extends State<ModuleScreen> {
             availableOrder = order;
             orderLoaded = true;
           });
+          _syncAlert();
+        }
+      });
+      orderTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+        if (acceptingOrder || ModalRoute.of(context)?.isCurrent != true) return;
+        try {
+          final order = await api.loadAvailableOrder();
+          if (!mounted) return;
+          setState(
+            () =>
+                availableOrder = order?['id'] == declinedOrderId ? null : order,
+          );
+          _syncAlert();
+        } catch (_) {
+          // Keep the current offer visible during a temporary connection loss.
+        }
+      });
+    }
+    if ([
+      'order_details',
+      'pickup_navigation',
+      'delivery_navigation',
+      'delivery_success',
+    ].contains(widget.id)) {
+      if (api.enabled) {
+        runApi(() async {
+          final order = await api.loadCurrentOrder();
+          if (mounted) {
+            setState(() {
+              activeOrder = order;
+              orderLoaded = true;
+            });
+          }
+        });
+      } else {
+        activeOrder = demoOrder;
+        orderLoaded = true;
+      }
+    }
+    if (api.enabled && widget.id == 'earnings') {
+      runApi(() async {
+        final data = await api.earnings();
+        if (mounted) setState(() => earningsData = data);
+      });
+    }
+    if (api.enabled && widget.id == 'wallet') {
+      runApi(() async {
+        final data = await api.wallet();
+        if (mounted) setState(() => walletData = data);
+      });
+    }
+    if (api.enabled && widget.id == 'history') {
+      runApi(() async {
+        final orders = await api.orderHistory();
+        if (mounted) {
+          setState(
+            () => historyOrders = orders
+                .whereType<Map>()
+                .map((order) => Map<String, dynamic>.from(order))
+                .where((order) => order['status'] != 'requested')
+                .toList(),
+          );
         }
       });
     }
@@ -87,6 +176,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   @override
   void dispose() {
     orderTimer?.cancel();
+    alertTimer?.cancel();
     phone.dispose();
     otp.dispose();
     name.dispose();
@@ -95,7 +185,61 @@ class _ModuleScreenState extends State<ModuleScreen> {
     super.dispose();
   }
 
-  void go(String id) => Navigator.of(context).pushNamed('/$id');
+  Future<void> go(String id) async {
+    await Navigator.of(context).pushNamed('/$id');
+    if (mounted && widget.id == 'dashboard') await refreshDashboard();
+    if (mounted && widget.id == 'order_details') await refreshTask();
+  }
+
+  Future<void> refreshTask() async {
+    if (!api.enabled) return;
+    await runApi(() async {
+      final order = await api.loadCurrentOrder();
+      if (mounted) {
+        setState(() {
+          activeOrder = order;
+          orderLoaded = true;
+        });
+      }
+    });
+  }
+
+  Future<void> refreshDashboard() async {
+    if (!api.enabled || api.token == null) return;
+    await runApi(() async {
+      final results = await Future.wait<dynamic>([
+        api.dashboard(),
+        api.profile(),
+        api.orderHistory(),
+      ]);
+      if (!mounted) return;
+      final orders = (results[2] as List).whereType<Map>();
+      final active = orders.where(
+        (order) => [
+          'accepted',
+          'at_pickup',
+          'picked_up',
+          'at_delivery',
+        ].contains(order['status']),
+      );
+      setState(() {
+        dashboardData = results[0] as Map<String, dynamic>?;
+        dashboardProfile = results[1] as Map<String, dynamic>?;
+        online = dashboardData?['online'] == true;
+        activeOrder = active.isEmpty
+            ? null
+            : Map<String, dynamic>.from(active.first);
+        dashboardData?['cancelled'] = orders
+            .where(
+              (order) =>
+                  ['failed', 'return_requested'].contains(order['status']),
+            )
+            .length;
+        api.currentOrderId = activeOrder?['id'] as String?;
+      });
+      await refreshOrder();
+    });
+  }
 
   void message(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -138,18 +282,21 @@ class _ModuleScreenState extends State<ModuleScreen> {
     await api.setAvailability(value);
     if (mounted) {
       setState(() => online = value);
+      _syncAlert();
       if (value && widget.id == 'dashboard') {
         if (api.enabled) {
           await refreshOrder();
-        } else if (availableOrder != null) {
-          playOrderAlert();
         }
       }
     }
   });
 
   Future<void> refreshOrder() async {
-    if (!mounted || !api.enabled || api.token == null || !online) {
+    if (!mounted ||
+        !api.enabled ||
+        api.token == null ||
+        !online ||
+        acceptingOrder) {
       return;
     }
     try {
@@ -158,19 +305,78 @@ class _ModuleScreenState extends State<ModuleScreen> {
       final id = order?['id'] as String?;
       if (id != null && id != alertedOrderId) {
         alertedOrderId = id;
-        playOrderAlert();
       }
       setState(() {
         availableOrder = order;
         orderLoaded = true;
       });
+      _syncAlert();
     } catch (error) {
       if (mounted) message(error.toString());
     }
   }
 
+  int get secondsRemaining {
+    final created = DateTime.tryParse('${availableOrder?['createdAt'] ?? ''}');
+    if (created == null) return api.enabled ? 0 : 30;
+    final remaining = created
+        .add(const Duration(seconds: 30))
+        .difference(DateTime.now())
+        .inSeconds;
+    return remaining.clamp(0, 30);
+  }
+
+  void _syncAlert() {
+    final live =
+        !acceptingOrder &&
+        availableOrder != null &&
+        secondsRemaining > 0 &&
+        (widget.id == 'order_request' || online);
+    if (!live) {
+      alertTimer?.cancel();
+      alertTimer = null;
+      return;
+    }
+    if (alertTimer != null) return;
+    playOrderAlert();
+    alertTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (mounted && availableOrder != null && secondsRemaining > 0) {
+        playOrderAlert();
+        setState(() {});
+      } else {
+        alertTimer?.cancel();
+        alertTimer = null;
+        if (mounted) setState(() {});
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.id == 'order_details') {
+      return DeliveryTaskView(
+        order: activeOrder,
+        loading: !orderLoaded,
+        demo: !api.enabled,
+        navigate: go,
+        refresh: refreshTask,
+      );
+    }
+    if (widget.id == 'dashboard') {
+      return HomeDashboardView(
+        online: online,
+        demo: !api.enabled,
+        summary: dashboardData,
+        profile: dashboardProfile,
+        order: activeOrder,
+        onAvailability: changeAvailability,
+        navigate: go,
+        refresh: refreshDashboard,
+        offer: online && availableOrder != null && secondsRemaining > 0
+            ? _requestCard()
+            : null,
+      );
+    }
     final module = moduleById(widget.id);
     return Scaffold(
       backgroundColor: captainBackground,
@@ -331,33 +537,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
           Icons.login,
           onTap: () => go('login'),
         ),
-      if (online && availableOrder != null)
-        _card(
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'New Delivery Request',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: captainNavy,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text('${availableOrder?['id']}  ·  ₹${availableOrder?['fee']}'),
-              Text(
-                '${availableOrder?['store']?['name']} → ${availableOrder?['customer']?['area']}',
-              ),
-              _button('View Order', () => go('order_request')),
-            ],
-          ),
-        ),
+      if (online && availableOrder != null && secondsRemaining > 0)
+        _requestCard(),
       if (api.enabled && online && availableOrder == null)
         _tile(
           'Waiting for orders',
           orderLoaded
-              ? 'No new orders yet. Checking every 10 seconds.'
+              ? 'No new orders yet. Checking every 2 seconds.'
               : 'Checking for orders...',
           Icons.inbox_outlined,
         ),
@@ -437,64 +623,46 @@ class _ModuleScreenState extends State<ModuleScreen> {
       if (online) _outline('Go Offline', () => changeAvailability(false)),
     ],
     'order_request' => [
-      if (api.enabled && availableOrder == null)
+      if (availableOrder == null || secondsRemaining == 0)
         _hero(
           Icons.inbox_outlined,
-          orderLoaded ? 'No New Orders' : 'Checking for Orders',
-          orderLoaded
-              ? 'Go online to receive delivery requests.'
-              : 'Please wait a moment.',
+          'No New Orders',
+          'Waiting for a live request',
         )
-      else ...[
-        _hero(
-          Icons.notifications_active,
-          'New Delivery Request',
-          'Accept to start this order',
-        ),
-        _summary(
-          'Estimated earnings',
-          '₹${availableOrder?['fee'] ?? 72}',
-          '${availableOrder?['pickupKm'] ?? 2.4} km pickup',
-          '${availableOrder?['deliveryKm'] ?? 6.8} km',
-          'Delivery',
-        ),
-        _tile(
-          'Pickup',
-          '${availableOrder?['store']?['name'] ?? 'CityCare Pharmacy'}, ${availableOrder?['store']?['area'] ?? 'Velachery'}',
-          Icons.local_pharmacy_outlined,
-        ),
-        _tile(
-          'Drop off',
-          '${availableOrder?['customer']?['name'] ?? 'Ananya R.'}, ${availableOrder?['customer']?['area'] ?? 'Adyar'}',
-          Icons.location_on_outlined,
-        ),
-        _button('Accept Order', () => advance('accepted', 'order_details')),
-        _outline('Reject', () => message('Order rejected')),
-      ],
+      else
+        _requestCard(),
     ],
     'order_details' => [
       _orderHeader(),
       _tile(
         'Pickup',
-        'CityCare Pharmacy, Velachery',
+        '${activeOrder?['store']?['name'] ?? 'Loading...'}, ${activeOrder?['store']?['address'] ?? activeOrder?['store']?['area'] ?? ''}',
         Icons.local_pharmacy_outlined,
       ),
-      _tile('Customer', 'Ananya R.', Icons.person_outline),
-      _tile('Items', 'Medicines (3 items)', Icons.inventory_2_outlined),
-      _tile('Payment', 'Prepaid', Icons.payments_outlined),
+      _tile(
+        'Customer',
+        '${activeOrder?['customer']?['name'] ?? 'Loading...'}',
+        Icons.person_outline,
+      ),
+      _tile(
+        'Items',
+        '${activeOrder?['items'] ?? 0} items',
+        Icons.inventory_2_outlined,
+      ),
+      _tile(
+        'Payment',
+        activeOrder?['collect'] == null
+            ? 'Prepaid'
+            : 'Collect ₹${activeOrder?['collect']}',
+        Icons.payments_outlined,
+      ),
       _button('Navigate to Pickup', () => go('pickup_navigation')),
     ],
     'pickup_navigation' => [
-      _map('To Pickup Location'),
-      _outline('Location turned off?', () => go('error/location_off')),
-      _outline(
-        'Location permission denied?',
-        () => go('error/permission_denied'),
-      ),
-      _tile(
-        'CityCare Pharmacy',
-        '2.4 km · 8 min',
-        Icons.local_pharmacy_outlined,
+      _navigationCard(
+        'Pickup',
+        activeOrder?['store'] as Map<String, dynamic>?,
+        true,
       ),
       _button(
         'Arrived at Pickup',
@@ -539,13 +707,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
       ),
     ],
     'delivery_navigation' => [
-      _map('To Customer'),
-      _outline('Location turned off?', () => go('error/location_off')),
-      _outline(
-        'Location permission denied?',
-        () => go('error/permission_denied'),
+      _navigationCard(
+        'Delivery',
+        activeOrder?['customer'] as Map<String, dynamic>?,
+        false,
       ),
-      _tile('Ananya R.', '6.8 km · 18 min', Icons.location_on_outlined),
       _button(
         'Arrived at Delivery',
         () => advance('at_delivery', 'delivery_verification'),
@@ -579,8 +745,18 @@ class _ModuleScreenState extends State<ModuleScreen> {
       _outline('Unable to Deliver', () => go('failed_delivery')),
     ],
     'delivery_success' => [
-      _hero(Icons.check_circle, 'Delivery Completed!', '#ORD-98214'),
-      _summary('Earned', '₹72', 'Distance', '6.8 km', 'Time 18 min'),
+      _hero(
+        Icons.check_circle,
+        'Delivery Completed!',
+        '#${activeOrder?['id'] ?? 'Order'}',
+      ),
+      _summary(
+        'Earned',
+        '₹${activeOrder?['fee'] ?? 0}',
+        'Distance',
+        '${activeOrder?['deliveryKm'] ?? 0} km',
+        'Delivery',
+      ),
       _button('Back to Home', () => go('dashboard')),
     ],
     'failed_delivery' => [
@@ -615,38 +791,59 @@ class _ModuleScreenState extends State<ModuleScreen> {
       ),
     ],
     'earnings' => [
-      _hero(Icons.currency_rupee, 'My Earnings', 'Today’s earnings'),
-      _summary('Today', '₹1,260', 'Deliveries', '12', 'Completed'),
-      _tile('Incentives', '₹180', Icons.stars_outlined),
-      _tile('Deductions', '₹20', Icons.remove_circle_outline),
+      _hero(Icons.currency_rupee, 'My Earnings', 'Completed deliveries'),
+      _summary(
+        'Total earned',
+        '₹${earningsData?['total'] ?? (api.enabled ? 0 : 1260)}',
+        'Deliveries',
+        '${earningsData?['deliveries'] ?? (api.enabled ? 0 : 12)}',
+        'Completed',
+      ),
+      if (api.enabled)
+        for (final order in (earningsData?['orders'] as List<dynamic>? ?? []))
+          _tile(
+            '${order['id']}',
+            '₹${order['fee']}',
+            Icons.check_circle_outline,
+          ),
       _button('Wallet & Payout', () => go('wallet')),
     ],
     'wallet' => [
-      _hero(Icons.account_balance_wallet_outlined, 'Wallet', 'Manage payouts'),
-      _summary('Available balance', '₹5,240', 'Bank', '•••• 6789', 'Verified'),
-      _button('Withdraw', () => message('Payout integration coming soon')),
-      _outline('Payout History', () => message('No payouts yet')),
+      _hero(
+        Icons.account_balance_wallet_outlined,
+        'Wallet',
+        'Delivery balance',
+      ),
+      _summary(
+        'Available balance',
+        '₹${walletData?['balance'] ?? (api.enabled ? 0 : 5240)}',
+        'Currency',
+        'INR',
+        'Earned',
+      ),
+      _button('Withdraw', () => message('Payouts are not available yet')),
     ],
     'history' => [
-      _hero(Icons.history, 'Order History', 'Recent deliveries'),
-      _tile(
-        '#ORD-98234 · Delivered',
-        'Today, 10:24 AM · ₹72',
-        Icons.check_circle_outline,
-        onTap: () => go('order_details'),
-      ),
-      _tile(
-        '#ORD-98205 · Delivered',
-        'Today, 08:40 AM · ₹68',
-        Icons.check_circle_outline,
-        onTap: () => go('order_details'),
-      ),
-      _tile(
-        '#ORD-98198 · Returned',
-        'Yesterday, 06:40 PM',
-        Icons.assignment_return_outlined,
-        onTap: () => go('failed_delivery'),
-      ),
+      _hero(Icons.history, 'Order History', 'Your orders'),
+      if (api.enabled && historyOrders.isEmpty)
+        _tile(
+          'No completed orders',
+          'Delivered orders will appear here',
+          Icons.history,
+        ),
+      if (api.enabled)
+        for (final order in historyOrders)
+          _tile(
+            '${order['id']} · ${order['status']}',
+            '₹${order['fee'] ?? 0}',
+            Icons.receipt_long,
+          ),
+      if (!api.enabled)
+        _tile(
+          '#ORD-98234 · Delivered',
+          'Today · ₹72',
+          Icons.check_circle_outline,
+        ),
     ],
     'notifications' => [
       _hero(Icons.notifications_none, 'Notifications', 'Recent updates'),
@@ -804,6 +1001,254 @@ class _ModuleScreenState extends State<ModuleScreen> {
       ],
     ),
   );
+
+  Widget _requestCard() {
+    final order = availableOrder!;
+    final green = const Color(0xFF00B995);
+    return Container(
+      margin: const EdgeInsets.only(top: 18, bottom: 18),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22024A73),
+            blurRadius: 24,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 52,
+              height: 5,
+              margin: const EdgeInsets.only(bottom: 22),
+              decoration: BoxDecoration(
+                color: const Color(0xFFA7B1BC),
+                borderRadius: BorderRadius.circular(5),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              _badge('✚  New Order', green),
+              const Spacer(),
+              _badge(
+                '◷  00:${secondsRemaining.toString().padLeft(2, '0')}',
+                Colors.redAccent,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Text(
+                '₹${order['fee'] ?? 72}',
+                style: const TextStyle(
+                  fontSize: 38,
+                  fontWeight: FontWeight.w800,
+                  color: captainNavy,
+                ),
+              ),
+              const SizedBox(width: 14),
+              _badge('📍 ${order['pickupKm'] ?? 2.4} km', green),
+            ],
+          ),
+          const SizedBox(height: 15),
+          _requestStop(
+            Icons.storefront,
+            Colors.green,
+            'Pickup – ${order['store']?['name'] ?? 'City Care Medicals'}',
+            '${order['store']?['address'] ?? order['store']?['area'] ?? ''}',
+            Icons.near_me_outlined,
+          ),
+          const SizedBox(height: 15),
+          _requestStop(
+            Icons.location_on,
+            Colors.redAccent,
+            'Deliver – ${order['customer']?['name'] ?? ''}',
+            '${order['customer']?['address'] ?? order['customer']?['area'] ?? ''}',
+            Icons.phone_outlined,
+          ),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F9FC),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _requestFact(
+                  Icons.medication_outlined,
+                  'Items',
+                  '${order['items'] ?? 3} Items',
+                ),
+                _requestFact(
+                  Icons.inventory_2_outlined,
+                  'Weight',
+                  '${order['weightKg'] ?? '~ 1.2'} kg',
+                ),
+                _requestFact(
+                  Icons.payments_outlined,
+                  'Collect',
+                  order['collect'] == null ? 'Prepaid' : '₹${order['collect']}',
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 25),
+          GestureDetector(
+            onHorizontalDragEnd: (details) {
+              if ((details.primaryVelocity ?? 0) > 300) _acceptOrder();
+            },
+            child: Container(
+              height: 58,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF00C6AD), Color(0xFF003C83)],
+                ),
+                borderRadius: BorderRadius.circular(32),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 55,
+                    height: 55,
+                    margin: const EdgeInsets.all(2),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.keyboard_double_arrow_right,
+                      color: green,
+                    ),
+                  ),
+                  const Expanded(
+                    child: Text(
+                      'Swipe Right to Accept',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 40),
+                ],
+              ),
+            ),
+          ),
+          Center(
+            child: TextButton(
+              onPressed: () {
+                declinedOrderId = '${availableOrder?['id']}';
+                setState(() {
+                  availableOrder = null;
+                  alertedOrderId = null;
+                });
+                _syncAlert();
+              },
+              child: const Text('Decline'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _requestStop(
+    IconData icon,
+    Color color,
+    String title,
+    String subtitle,
+    IconData action,
+  ) => Row(
+    children: [
+      CircleAvatar(
+        backgroundColor: color,
+        child: Icon(icon, color: Colors.white),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: captainNavy,
+              ),
+            ),
+            Text(
+              subtitle,
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ],
+        ),
+      ),
+      Icon(action, color: captainBlue),
+    ],
+  );
+
+  Widget _requestFact(IconData icon, String label, String value) => Row(
+    children: [
+      Icon(icon, color: const Color(0xFF00976D), size: 20),
+      const SizedBox(width: 6),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: Colors.black54),
+          ),
+          Text(
+            value,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  Future<void> _acceptOrder() async {
+    if (secondsRemaining == 0 || acceptingOrder || availableOrder == null) {
+      return;
+    }
+    final orderId = '${availableOrder!['id']}';
+    setState(() => acceptingOrder = true);
+    alertTimer?.cancel();
+    alertTimer = null;
+    try {
+      await api.acceptOrder(orderId);
+      if (!mounted) return;
+      setState(() => availableOrder = null);
+      go('order_details');
+    } catch (error) {
+      if (!mounted) return;
+      if (error is CaptainApiException &&
+          (error.statusCode == 409 || error.statusCode == 404)) {
+        setState(() => availableOrder = null);
+        message(
+          'This order is no longer available. Waiting for another order.',
+        );
+        if (widget.id == 'dashboard') refreshOrder();
+      } else {
+        message(error.toString());
+        _syncAlert();
+      }
+    } finally {
+      if (mounted) setState(() => acceptingOrder = false);
+    }
+  }
 
   Widget _card(Widget child) => Card(
     color: Colors.white,
@@ -985,7 +1430,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   Widget _orderHeader() => Column(
     children: [
-      _hero(Icons.receipt_long, 'Order Details', '#ORD-98214'),
+      _hero(
+        Icons.receipt_long,
+        'Order Details',
+        '#${activeOrder?['id'] ?? 'Order'}',
+      ),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -1001,47 +1450,64 @@ class _ModuleScreenState extends State<ModuleScreen> {
     ],
   );
 
-  Widget _map(String label) => Container(
-    height: 300,
-    margin: const EdgeInsets.only(bottom: 16),
-    decoration: BoxDecoration(
-      color: AppPalette.mint.withValues(alpha: .18),
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: Stack(
-      children: [
-        for (var i = 0; i < 7; i++)
-          Positioned(
-            top: i * 46.0,
-            left: 0,
-            right: 0,
-            child: Container(
-              height: 8,
-              color: Colors.white.withValues(alpha: .75),
+  Widget _navigationCard(
+    String stop,
+    Map<String, dynamic>? destination,
+    bool isPickup,
+  ) {
+    final directions = googleMapsDirections(
+      destination,
+      allowPlaceSearch: isPickup,
+    );
+    final name = '${destination?['name'] ?? 'Destination unavailable'}';
+    final address = '${destination?['address'] ?? destination?['area'] ?? ''}';
+    return _card(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.map_outlined, size: 70, color: captainBlue),
+          const SizedBox(height: 12),
+          Text(
+            '$stop navigation',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: captainNavy,
             ),
           ),
-        for (var i = 0; i < 5; i++)
-          Positioned(
-            left: i * 75.0,
-            top: 0,
-            bottom: 0,
-            child: Container(
-              width: 8,
-              color: Colors.white.withValues(alpha: .75),
-            ),
+          const SizedBox(height: 8),
+          Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+          if (address.isNotEmpty) Text(address),
+          const SizedBox(height: 14),
+          Text(
+            directions == null
+                ? 'A precise address or coordinates are needed for safe navigation. Ask for the correct location before travelling.'
+                : destination?['address'] == null &&
+                      destination?['latitude'] == null &&
+                      destination?['lat'] == null
+                ? 'Check the exact shop in Google Maps before travelling.'
+                : 'Google Maps will open with driving directions from your current location.',
           ),
-        const Center(child: Icon(Icons.route, color: captainBlue, size: 90)),
-        Positioned(
-          bottom: 15,
-          left: 15,
-          right: 15,
-          child: _card(
-            Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ),
-      ],
-    ),
-  );
+          if (directions != null)
+            _button('Open Google Maps', () async {
+              try {
+                if (!await openGoogleMapsDirections(
+                      destination,
+                      allowPlaceSearch: isPickup,
+                    ) &&
+                    mounted) {
+                  message('Could not open Google Maps on this device.');
+                }
+              } catch (_) {
+                if (mounted) {
+                  message('Could not open Google Maps on this device.');
+                }
+              }
+            }),
+        ],
+      ),
+    );
+  }
 
   Widget _bottomNav() => NavigationBar(
     selectedIndex: 0,

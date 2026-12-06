@@ -9,18 +9,57 @@ function json(res, status, value) {
 }
 
 const clean = (value, max = 120) => required(value, 'value').slice(0, max);
+const photoData = (value) => {
+  if (value === null) return null;
+  if (typeof value !== 'string' || value.length > 350000) throw new ApiError(400, 'Invalid profile photo');
+  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) throw new ApiError(400, 'Use a JPEG, PNG, or WebP photo');
+  const bytes = Buffer.from(match[2], 'base64');
+  if (bytes.length < 12 || bytes.length > 256000) throw new ApiError(400, 'Profile photo must be under 256 KB');
+  const valid = match[1] === 'jpeg' ? bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))
+    : match[1] === 'png' ? bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+    : bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP';
+  if (!valid) throw new ApiError(400, 'Photo content does not match its type');
+  return value;
+};
 
 export function createApp(store) {
   const app = express();
+  const authAttempts = new Map();
+  function limitAuth(req, kind, limit) {
+    const now = Date.now();
+    const key = `${kind}:${req.ip}`;
+    const previous = authAttempts.get(key);
+    const entry = previous && previous.resetAt > now ? previous : { count: 0, resetAt: now + 600_000 };
+    entry.count++;
+    authAttempts.set(key, entry);
+    if (authAttempts.size > 10000) {
+      for (const [client, value] of authAttempts) {
+        if (value.resetAt <= now) authAttempts.delete(client);
+      }
+      if (authAttempts.size > 10000) throw new ApiError(429, 'Too many authentication requests. Try again later.');
+    }
+    if (entry.count > limit) throw new ApiError(429, 'Too many authentication requests. Try again later.');
+  }
   app.disable('x-powered-by');
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '512kb' }));
+  app.use((req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      'Cache-Control': 'no-store',
+    });
+    next();
+  });
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     const localFlutterOrigin = /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin ?? '');
     if (origin && (origin === process.env.CAPTAIN_CORS_ORIGIN || localFlutterOrigin)) {
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Vary', 'Origin');
-      res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,OPTIONS');
+      res.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
       res.set('Access-Control-Allow-Headers', 'authorization,content-type');
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -34,8 +73,14 @@ export function createApp(store) {
       if (!path.startsWith('/api/v1/')) throw new ApiError(404, 'Route not found');
       const body = req.body ?? {};
 
-      if (method === 'POST' && path === '/api/v1/auth/otp/request') return json(res, 200, requestOtp(body.phone));
-      if (method === 'POST' && path === '/api/v1/auth/otp/verify') return json(res, 200, verifyOtp(store, body.phone, body.code));
+      if (method === 'POST' && path === '/api/v1/auth/otp/request') {
+        limitAuth(req, 'request', 20);
+        return json(res, 200, requestOtp(body.phone));
+      }
+      if (method === 'POST' && path === '/api/v1/auth/otp/verify') {
+        limitAuth(req, 'verify', 30);
+        return json(res, 200, verifyOtp(store, body.phone, body.code));
+      }
 
       const captain = authenticate(store, req.headers.authorization);
       if (method === 'POST' && path === '/api/v1/auth/logout') {
@@ -43,11 +88,36 @@ export function createApp(store) {
         return json(res, 200, { ok: true });
       }
       if (method === 'GET' && path === '/api/v1/captain/me') return json(res, 200, captain);
+      if (method === 'DELETE' && path === '/api/v1/captain/me') {
+        const active = store.data.orders.some((order) => order.captainId === captain.id &&
+          ['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'failed'].includes(order.status));
+        if (active) throw new ApiError(409, 'Finish or resolve your active delivery before deleting your account');
+        store.update((data) => {
+          data.captains = data.captains.filter((entry) => entry.id !== captain.id);
+          data.sessions = data.sessions.filter((entry) => entry.captainId !== captain.id);
+          data.tickets = data.tickets.filter((entry) => entry.captainId !== captain.id);
+          data.incidents = data.incidents.filter((entry) => entry.captainId !== captain.id);
+          data.notifications = data.notifications.filter((entry) => entry.captainId !== captain.id);
+          for (const order of data.orders) {
+            if (order.captainId === captain.id) {
+              order.captainId = null;
+              order.captainDeleted = true;
+            }
+          }
+        });
+        return json(res, 200, { deleted: true });
+      }
       if (method === 'PATCH' && path === '/api/v1/captain/me') {
         const changes = {};
         for (const field of ['name', 'email', 'city']) {
-          if (body[field] !== undefined) changes[field] = clean(body[field]);
+          if (body[field] !== undefined) {
+            changes[field] = field === 'email' && body[field] === null ? '' : clean(body[field]);
+          }
         }
+        if (changes.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(changes.email)) {
+          throw new ApiError(400, 'Invalid email address');
+        }
+        if (body.photoData !== undefined) changes.photoData = photoData(body.photoData);
         const updated = store.update(() => {
           Object.assign(captain, changes);
           return captain;
@@ -75,6 +145,7 @@ export function createApp(store) {
       }
       if (method === 'GET' && path === '/api/v1/orders') return json(res, 200, listOrders(store, captain, req.query.status));
       if (method === 'POST' && path === '/api/v1/dev/orders') {
+        if (process.env.NODE_ENV === 'production') throw new ApiError(404, 'Route not found');
         const order = store.update((data) => {
           const entry = { id: `ORD-${Date.now()}`, status: 'requested', captainId: null, store: { name: 'CityCare Pharmacy', area: 'Velachery' }, customer: { name: 'Ananya R.', area: 'Adyar' }, items: 3, pickupKm: 2.4, deliveryKm: 6.8, fee: 72, createdAt: new Date().toISOString(), events: [] };
           data.orders.push(entry);

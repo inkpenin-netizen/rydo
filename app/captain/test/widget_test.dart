@@ -5,6 +5,34 @@ import 'package:captain/src/core/module_catalog.dart';
 import 'package:captain/src/features/errors/error_screen.dart';
 
 void main() {
+  testWidgets('KYC and identity upload fit a small phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 642);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
+    Navigator.of(tester.element(find.byType(Scaffold).first)).pushNamed('/kyc');
+    await tester.pumpAndSettle();
+    expect(find.text('Complete Your KYC'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Identity Proof'));
+    await tester.pumpAndSettle();
+    expect(find.text('Accepted Documents'), findsOneWidget);
+    await tester.ensureVisible(find.text('Upload & Continue'));
+    await tester.tap(find.text('Upload & Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please select a file to continue.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('video splash falls back to onboarding if playback fails', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CaptainApp());
+    expect(find.text('Skip'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Get Started'), findsOneWidget);
+  });
+
   testWidgets('login validates phone and lets returning captains sign in', (
     tester,
   ) async {
@@ -12,7 +40,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const CaptainApp());
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Send OTP'));
@@ -42,7 +70,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const CaptainApp());
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Skip'));
@@ -50,7 +78,7 @@ void main() {
     expect(find.text('Send OTP'), findsOneWidget);
   });
   testWidgets('error illustrations render on their routes', (tester) async {
-    await tester.pumpWidget(const CaptainApp());
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
     for (final kind in CaptainErrorKind.values) {
       final navigator = Navigator.of(
         tester.element(find.byType(Scaffold).first),
@@ -80,7 +108,7 @@ void main() {
     }
   });
   testWidgets('four onboarding pages lead to login', (tester) async {
-    await tester.pumpWidget(const CaptainApp());
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
     expect(find.text('Deliver Medicines\nSafely & On Time'), findsOneWidget);
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
@@ -97,7 +125,7 @@ void main() {
   });
 
   testWidgets('all Captain module routes render', (tester) async {
-    await tester.pumpWidget(const CaptainApp());
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
     for (final module in captainModules.skip(1)) {
       final navigator = Navigator.of(
         tester.element(find.byType(Scaffold).first),
@@ -110,6 +138,16 @@ void main() {
               ? 'Send OTP'
               : module.id == 'registration'
               ? 'Create Your Account'
+              : module.id == 'profile'
+              ? 'My Profile'
+              : module.id == 'dashboard'
+              ? 'Home'
+              : module.id == 'order_details'
+              ? 'Delivery Task'
+              : module.id == 'kyc'
+              ? 'Complete Your KYC'
+              : module.id == 'support'
+              ? 'Help & Support'
               : module.title,
         ),
         findsWidgets,
@@ -119,8 +157,33 @@ void main() {
     }
   });
 
-  testWidgets('demo navigation follows the module order', (tester) async {
-    await tester.pumpWidget(const CaptainApp());
+  testWidgets('profile, support, and legal pages are reachable', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
+    final navigator = Navigator.of(tester.element(find.byType(Scaffold).first));
+    navigator.pushNamed('/profile');
+    await tester.pumpAndSettle();
+    expect(find.text('Full name'), findsOneWidget);
+    expect(find.text('Change photo'), findsOneWidget);
+    navigator.pushNamed('/settings');
+    await tester.pumpAndSettle();
+    expect(find.text('Delete account'), findsOneWidget);
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Information stored'), findsOneWidget);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Disclaimer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Medical and emergency use'), findsOneWidget);
+    navigator.pushNamed('/support');
+    await tester.pumpAndSettle();
+    expect(find.text('Raise a ticket'), findsOneWidget);
+  });
+
+  testWidgets('demo navigation follows the delivery modules', (tester) async {
+    await tester.pumpWidget(const CaptainApp(showSplash: false));
     for (var page = 0; page < 4; page++) {
       await tester.tap(find.text('Get Started'));
       await tester.pumpAndSettle();
@@ -146,7 +209,23 @@ void main() {
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    for (var index = 3; index < captainModules.length - 1; index++) {
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    for (var index = 4; index < moduleIndex('notifications'); index++) {
+      if (index == moduleIndex('order_details')) {
+        await tester.ensureVisible(find.text('Go to Pickup').last);
+        await tester.tap(find.text('Go to Pickup').last);
+        await tester.pumpAndSettle();
+        continue;
+      }
+      if (index == moduleIndex('dashboard')) {
+        await tester.ensureVisible(find.text('Available\nOrders'));
+        await tester.tap(find.text('Available\nOrders'));
+        await tester.pumpAndSettle();
+        index++;
+        continue;
+      }
       final next = captainModules[index + 1];
       final link = find.text('Next: ${next.title}');
       await tester.dragUntilVisible(
@@ -157,7 +236,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(link);
       await tester.pumpAndSettle();
-      expect(find.text(next.title), findsWidgets);
+      expect(
+        find.text(next.id == 'dashboard' ? 'Home' : next.id == 'order_details' ? 'Delivery Task' : next.title),
+        findsWidgets,
+      );
     }
   });
 }

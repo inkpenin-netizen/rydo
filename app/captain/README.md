@@ -4,7 +4,13 @@ Flutter UI for the Captain delivery app. Run with `flutter run` from this direct
 
 The 24 screens are in `lib/src/features/`, one folder per module. Shared screen components and the module catalog are in `lib/src/core/`. Onboarding has four swipeable pages and opens login after the last page. The demo flow continues through registration, KYC, vehicle setup, dashboard, and the pickup/delivery steps. In demo mode, Previous/Next links follow the complete module order through Settings; the app bar's grid button opens any module directly. When connected to the API, the business action buttons drive the order flow.
 
-This is a UI prototype with sample order, earnings, and profile data. Production SMS, documents, QR scanning, maps, payments, SOS, and support require external services or device integrations.
+This is a UI prototype with sample order, earnings, and profile data. Production SMS, documents, QR scanning, payments, SOS, and support require external services or device integrations.
+
+## Google Maps navigation
+
+After accepting an order, **Navigate to Pickup** opens the pickup navigation screen. **Open Google Maps** launches driving directions from the device's current location. The delivery navigation screen does the same for the customer after pickup. Google Maps may open in its app or browser, depending on the device. This uses [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started), so no Maps API key is needed.
+
+Supply `latitude` and `longitude` (or `lat` and `lng`) on the order's `store` and `customer` objects for precise destinations. A full `address` also works. Pickup can search by shop name and area when no precise location is present, but the captain must confirm the result in Google Maps. Delivery does not offer navigation from a customer name or area alone; a real address or coordinates are required. The current sample order has no customer address, so delivery navigation stays disabled until that data is supplied. The app does not provide an embedded map or its own turn-by-turn guidance.
 
 ## Local Captain API
 
@@ -18,9 +24,11 @@ Use `http://localhost:3001` for Flutter desktop or web, and your computer's LAN 
 
 With the URL configured, login, profile registration, availability, dashboard counts, and order status actions call the API. Other screens still show sample data or placeholders until their device/provider integrations are added.
 
+Profile lets a signed-in captain change their name, email, city, and photo. Settings saves the notification preference and offers logout and account deletion. Help & Support stores tickets in the local API and shows their status; no staffed support team is connected. The Privacy policy and Disclaimer pages are development notices and require an operator identity, contact details, retention decisions, and legal review before public release.
+
 ## Checking incoming orders
 
-Sign in, turn **Online** on from Home, and leave Home open. It checks for requested orders every 10 seconds and shows the next order on Home. **Create test order** adds a fresh order to the local development API so this can be tested even after the seeded order was accepted. The alert sounds once per new order ID. On web, click **Enable order sound** (or turn Online on) to allow browser audio; vibration depends on browser and device support. Browser tabs in the background are not monitored by this prototype.
+Sign in, turn **Online** on from Home, and leave Home open. It checks for requested orders every 2 seconds and shows the next order on Home. **Create test order** adds a fresh order to the local development API so this can be tested even after the seeded order was accepted. The alert repeats while the request is live and stops when it expires or is accepted. On web, click **Enable order sound** (or turn Online on) to allow browser audio; vibration depends on browser and device support. Browser tabs in the background are not monitored by this prototype.
 
 The default `flutter run` starts in demo mode and cannot receive API orders. For a browser, run with `--dart-define=CAPTAIN_API_URL=http://localhost:3001` and start the API. The development server accepts Flutter web on changing localhost ports. Restart Flutter after changing a dart define.
 
