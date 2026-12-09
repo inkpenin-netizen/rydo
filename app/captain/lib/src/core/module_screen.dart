@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'captain_locale.dart';
 
 import 'order_alert.dart';
 import 'google_maps_navigation.dart';
@@ -10,15 +11,17 @@ import 'module_catalog.dart';
 import 'captain_api.dart';
 import '../features/dashboard/home_dashboard_view.dart';
 import '../features/order_details/delivery_task_view.dart';
+import '../features/order_request/package_orders_view.dart';
 
 const captainBlue = AppPalette.navy;
 const captainNavy = AppPalette.ink;
 const captainBackground = AppPalette.surface;
 
 class ModuleScreen extends StatefulWidget {
-  const ModuleScreen({super.key, required this.id});
+  const ModuleScreen({super.key, required this.id, this.bottomClearance});
 
   final String id;
+  final double? bottomClearance;
 
   @override
   State<ModuleScreen> createState() => _ModuleScreenState();
@@ -47,6 +50,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
   String? alertedOrderId;
   String? declinedOrderId;
   bool acceptingOrder = false;
+  List<Map<String, dynamic>> packageOrders = [];
+  Object? packageError;
+  String? pickingOrderId;
+  bool packageLoading = true;
+  bool _refreshingPackages = false;
+  bool _changingPackageAvailability = false;
+  int _packageRevision = 0;
   static const demoOrder = <String, dynamic>{
     'id': 'ORD-98214',
     'fee': 72,
@@ -99,28 +109,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
       }
     }
     if (widget.id == 'order_request' && api.enabled) {
-      runApi(() async {
-        final order = await api.loadAvailableOrder();
-        if (mounted) {
-          setState(() {
-            availableOrder = order;
-            orderLoaded = true;
-          });
-          _syncAlert();
-        }
-      });
-      orderTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
-        if (acceptingOrder || ModalRoute.of(context)?.isCurrent != true) return;
-        try {
-          final order = await api.loadAvailableOrder();
-          if (!mounted) return;
-          setState(
-            () =>
-                availableOrder = order?['id'] == declinedOrderId ? null : order,
-          );
-          _syncAlert();
-        } catch (_) {
-          // Keep the current offer visible during a temporary connection loss.
+      _refreshPackages();
+      orderTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+        if (api.token != null &&
+            (online || packageLoading || packageError != null) &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          _refreshPackages();
         }
       });
     }
@@ -243,7 +237,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   void message(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: CaptainText(text)));
 
   Future<void> runApi(Future<void> Function() action) async {
     try {
@@ -277,19 +271,96 @@ class _ModuleScreenState extends State<ModuleScreen> {
     if (mounted) go(next);
   });
 
-  Future<void> changeAvailability(bool value) => runApi(() async {
-    if (value) prepareOrderAlert();
-    await api.setAvailability(value);
-    if (mounted) {
-      setState(() => online = value);
-      _syncAlert();
-      if (value && widget.id == 'dashboard') {
-        if (api.enabled) {
-          await refreshOrder();
+  Future<void> _refreshPackages({bool refreshAvailability = false}) async {
+    if (!api.enabled ||
+        _refreshingPackages ||
+        acceptingOrder ||
+        _changingPackageAvailability) {
+      return;
+    }
+    if (api.token == null) {
+      if (packageError == null) {
+        setState(() {
+          packageLoading = false;
+          packageOrders = [];
+          availableOrder = null;
+          packageError = const CaptainApiException(
+            'Session expired',
+            statusCode: 401,
+          );
+        });
+        _syncAlert();
+      }
+      return;
+    }
+    _refreshingPackages = true;
+    final revision = _packageRevision;
+    try {
+      final checkAvailability =
+          refreshAvailability || packageLoading || packageError != null;
+      final results = await Future.wait([
+        api.loadAvailableOrders(),
+        if (checkAvailability) api.dashboard(),
+      ]);
+      if (!mounted || revision != _packageRevision) return;
+      final orders = results.first as List<Map<String, dynamic>>;
+      final ids = <String>{};
+      setState(() {
+        if (checkAvailability) {
+          online = (results[1] as Map<String, dynamic>?)?['online'] == true;
         }
+        packageOrders = [
+          if (online)
+            for (final order in orders)
+              if (order['id'] case final String id
+                  when id.isNotEmpty && ids.add(id))
+                order,
+        ];
+        availableOrder = packageOrders.firstOrNull;
+        packageError = null;
+        packageLoading = false;
+      });
+      _syncAlert();
+    } catch (error) {
+      if (mounted && revision == _packageRevision) {
+        setState(() {
+          packageError = error;
+          packageLoading = false;
+          availableOrder = null;
+        });
+        _syncAlert();
+      }
+    } finally {
+      _refreshingPackages = false;
+    }
+  }
+
+  Future<void> changeAvailability(bool value) async {
+    final isPackages = widget.id == 'order_request';
+    if (isPackages) {
+      if (_changingPackageAvailability) return;
+      setState(() => _changingPackageAvailability = true);
+      _packageRevision++;
+    }
+    try {
+      await runApi(() async {
+        if (value) prepareOrderAlert();
+        await api.setAvailability(value);
+        if (mounted) {
+          setState(() => online = value);
+          _syncAlert();
+          if (value && widget.id == 'dashboard' && api.enabled) {
+            await refreshOrder();
+          }
+        }
+      });
+    } finally {
+      if (isPackages && mounted) {
+        setState(() => _changingPackageAvailability = false);
+        await _refreshPackages(refreshAvailability: true);
       }
     }
-  });
+  }
 
   Future<void> refreshOrder() async {
     if (!mounted ||
@@ -362,8 +433,24 @@ class _ModuleScreenState extends State<ModuleScreen> {
         refresh: refreshTask,
       );
     }
+    if (widget.id == 'order_request') {
+      return PackageOrdersView(
+        orders: packageOrders,
+        online: online,
+        loading: api.enabled && packageLoading,
+        error: packageError,
+        pendingOrderId: pickingOrderId,
+        changingAvailability: _changingPackageAvailability,
+        onRefresh: () => _refreshPackages(refreshAvailability: true),
+        onGoOnline: () => changeAvailability(true),
+        onPick: _acceptOrder,
+        navigate: go,
+        bottomClearance: widget.bottomClearance,
+      );
+    }
     if (widget.id == 'dashboard') {
       return HomeDashboardView(
+        bottomClearance: widget.bottomClearance,
         online: online,
         demo: !api.enabled,
         summary: dashboardData,
@@ -381,7 +468,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     return Scaffold(
       backgroundColor: captainBackground,
       appBar: AppBar(
-        title: Text(
+        title: CaptainText(
           module.title,
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
@@ -389,19 +476,24 @@ class _ModuleScreenState extends State<ModuleScreen> {
         foregroundColor: captainNavy,
         actions: [
           IconButton(
-            tooltip: 'All modules',
+            tooltip: context.tr('All modules'),
             onPressed: () => _showModules(context),
             icon: const Icon(Icons.apps_rounded),
           ),
         ],
       ),
       body: SafeArea(
+        bottom: widget.bottomClearance == null,
         child: ListView(
-          padding: const EdgeInsets.all(18),
+          padding: EdgeInsets.fromLTRB(
+            18,
+            18,
+            18,
+            widget.bottomClearance ?? 18,
+          ),
           children: [..._content(), if (!api.enabled) _flowLinks()],
         ),
       ),
-      bottomNavigationBar: widget.id == 'dashboard' ? _bottomNav() : null,
     );
   }
 
@@ -419,7 +511,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
           final code = await api.sendOtp(phone.text);
           if (mounted) {
             setState(() => selected = 'otp');
-            if (code != null) message('Development OTP: $code');
+            if (code != null) {
+              message(context.tr('Development OTP: {code}', {'code': code}));
+            }
           }
         }),
       ),
@@ -493,11 +587,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
         Column(
           children: [
             const Icon(Icons.two_wheeler, size: 90, color: captainBlue),
-            const Text(
+            const CaptainText(
               'TN 09 AB 4321',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-            const Text('Honda Activa 6G'),
+            const CaptainText('Honda Activa 6G'),
             const SizedBox(height: 8),
             _badge('Active', AppPalette.cyan),
           ],
@@ -622,16 +716,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
       }),
       if (online) _outline('Go Offline', () => changeAvailability(false)),
     ],
-    'order_request' => [
-      if (availableOrder == null || secondsRemaining == 0)
-        _hero(
-          Icons.inbox_outlined,
-          'No New Orders',
-          'Waiting for a live request',
-        )
-      else
-        _requestCard(),
-    ],
     'order_details' => [
       _orderHeader(),
       _tile(
@@ -653,7 +737,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Payment',
         activeOrder?['collect'] == null
             ? 'Prepaid'
-            : 'Collect ₹${activeOrder?['collect']}',
+            : context.tr('Collect ₹{amount}', {
+                'amount': '${activeOrder?['collect']}',
+              }),
         Icons.payments_outlined,
       ),
       _button('Navigate to Pickup', () => go('pickup_navigation')),
@@ -725,13 +811,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
       ),
       _field('Customer OTP', '4 digit code', otp, TextInputType.number),
       const Center(
-        child: Text('or', style: TextStyle(color: AppPalette.navy)),
+        child: CaptainText('or', style: TextStyle(color: AppPalette.navy)),
       ),
       _card(
         const SizedBox(
           height: 100,
           child: Center(
-            child: Text(
+            child: CaptainText(
               'Customer signature',
               style: TextStyle(color: AppPalette.navy),
             ),
@@ -983,7 +1069,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           child: Icon(icon, size: 40, color: captainBlue),
         ),
         const SizedBox(height: 16),
-        Text(
+        CaptainText(
           title,
           textAlign: TextAlign.center,
           style: const TextStyle(
@@ -993,7 +1079,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
+        CaptainText(
           subtitle,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 14, color: AppPalette.navy),
@@ -1046,7 +1132,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           const SizedBox(height: 20),
           Row(
             children: [
-              Text(
+              CaptainText(
                 '₹${order['fee'] ?? 72}',
                 style: const TextStyle(
                   fontSize: 38,
@@ -1062,7 +1148,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
           _requestStop(
             Icons.storefront,
             Colors.green,
-            'Pickup – ${order['store']?['name'] ?? 'City Care Medicals'}',
+            context.tr('Pickup – {name}', {
+              'name': '${order['store']?['name'] ?? 'City Care Medicals'}',
+            }),
             '${order['store']?['address'] ?? order['store']?['area'] ?? ''}',
             Icons.near_me_outlined,
           ),
@@ -1070,8 +1158,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
           _requestStop(
             Icons.location_on,
             Colors.redAccent,
-            'Deliver – ${order['customer']?['name'] ?? ''}',
-            '${order['customer']?['address'] ?? order['customer']?['area'] ?? ''}',
+            context.tr('Drop-off'),
+            '${order['customer']?['area'] ?? ''}',
             Icons.phone_outlined,
           ),
           const SizedBox(height: 20),
@@ -1131,7 +1219,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                     ),
                   ),
                   const Expanded(
-                    child: Text(
+                    child: CaptainText(
                       'Swipe Right to Accept',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -1156,7 +1244,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 });
                 _syncAlert();
               },
-              child: const Text('Decline'),
+              child: const CaptainText('Decline'),
             ),
           ),
         ],
@@ -1181,14 +1269,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
+            CaptainText(
               title,
               style: const TextStyle(
                 fontWeight: FontWeight.w700,
                 color: captainNavy,
               ),
             ),
-            Text(
+            CaptainText(
               subtitle,
               style: const TextStyle(fontSize: 12, color: Colors.black54),
             ),
@@ -1206,11 +1294,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          CaptainText(
             label,
             style: const TextStyle(fontSize: 11, color: Colors.black54),
           ),
-          Text(
+          CaptainText(
             value,
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
           ),
@@ -1219,35 +1307,78 @@ class _ModuleScreenState extends State<ModuleScreen> {
     ],
   );
 
-  Future<void> _acceptOrder() async {
-    if (secondsRemaining == 0 || acceptingOrder || availableOrder == null) {
+  Future<void> _acceptOrder([String? requestedId]) async {
+    if (acceptingOrder) return;
+    if (requestedId == null &&
+        (secondsRemaining == 0 || availableOrder == null)) {
       return;
     }
-    final orderId = '${availableOrder!['id']}';
-    setState(() => acceptingOrder = true);
-    alertTimer?.cancel();
-    alertTimer = null;
+    if (!online) {
+      message('Go online to receive delivery requests.');
+      return;
+    }
+    if (requestedId != null &&
+        !packageOrders.any((order) => order['id'] == requestedId)) {
+      message('This order is no longer available.');
+      return;
+    }
+    final orderId = requestedId ?? availableOrder!['id'] as String;
+    _packageRevision++;
+    setState(() {
+      acceptingOrder = true;
+      pickingOrderId = requestedId;
+    });
+    _syncAlert();
     try {
       await api.acceptOrder(orderId);
       if (!mounted) return;
-      setState(() => availableOrder = null);
-      go('order_details');
+      _removeAcceptedOffer(orderId);
+      unawaited(
+        go('order_details').then((_) {
+          if (requestedId != null && mounted) return _refreshPackages();
+        }),
+      );
     } catch (error) {
       if (!mounted) return;
       if (error is CaptainApiException &&
-          (error.statusCode == 409 || error.statusCode == 404)) {
-        setState(() => availableOrder = null);
-        message(
-          'This order is no longer available. Waiting for another order.',
-        );
-        if (widget.id == 'dashboard') refreshOrder();
+          (error.statusCode == 404 || error.statusCode == 409) &&
+          !error.message.startsWith('Go online')) {
+        _removeAcceptedOffer(orderId);
+        message('This order is no longer available.');
+      } else if (requestedId != null &&
+          error is CaptainApiException &&
+          (error.statusCode == 401 ||
+              error.isNetwork ||
+              (error.statusCode ?? 0) >= 500)) {
+        setState(() => packageError = error);
       } else {
         message(error.toString());
-        _syncAlert();
       }
     } finally {
-      if (mounted) setState(() => acceptingOrder = false);
+      if (mounted) {
+        setState(() {
+          acceptingOrder = false;
+          pickingOrderId = null;
+        });
+        _syncAlert();
+        if (requestedId != null &&
+            packageError == null &&
+            ModalRoute.of(context)?.isCurrent == true) {
+          unawaited(_refreshPackages(refreshAvailability: true));
+        }
+      }
     }
+  }
+
+  void _removeAcceptedOffer(String id) {
+    setState(() {
+      packageOrders = packageOrders
+          .where((order) => order['id'] != id)
+          .toList();
+      if (availableOrder?['id'] == id) {
+        availableOrder = packageOrders.firstOrNull;
+      }
+    });
   }
 
   Widget _card(Widget child) => Card(
@@ -1271,11 +1402,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
         backgroundColor: AppPalette.mint.withValues(alpha: .22),
         child: Icon(icon, color: captainBlue),
       ),
-      title: Text(
+      title: CaptainText(
         title,
         style: const TextStyle(fontWeight: FontWeight.w700, color: captainNavy),
       ),
-      subtitle: subtitle.isEmpty ? null : Text(subtitle),
+      subtitle: subtitle.isEmpty ? null : CaptainText(subtitle),
       trailing:
           trailing ?? (onTap == null ? null : const Icon(Icons.chevron_right)),
       onTap: onTap,
@@ -1293,8 +1424,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
       controller: controller,
       keyboardType: type,
       decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
+        labelText: context.tr(label),
+        hintText: context.tr(hint),
         filled: true,
         fillColor: Colors.white,
         border: OutlineInputBorder(
@@ -1318,7 +1449,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
             borderRadius: BorderRadius.circular(14),
           ),
         ),
-        child: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+        child: CaptainText(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
     ),
   );
@@ -1328,7 +1462,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     child: SizedBox(
       width: double.infinity,
       height: 48,
-      child: OutlinedButton(onPressed: onTap, child: Text(label)),
+      child: OutlinedButton(onPressed: onTap, child: CaptainText(label)),
     ),
   );
 
@@ -1350,7 +1484,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        CaptainText(
           title,
           style: const TextStyle(
             color: Colors.white,
@@ -1371,7 +1505,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   Widget _summaryValue(String value, String label) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
+      CaptainText(
         value,
         style: const TextStyle(
           color: Colors.white,
@@ -1379,7 +1513,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           fontWeight: FontWeight.w800,
         ),
       ),
-      Text(label, style: const TextStyle(color: Colors.white70)),
+      CaptainText(label, style: const TextStyle(color: Colors.white70)),
     ],
   );
 
@@ -1391,8 +1525,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
             children: [
               Icon(icon, color: captainBlue),
               const SizedBox(height: 8),
-              Text(label),
-              Text(
+              CaptainText(label),
+              CaptainText(
                 value,
                 style: const TextStyle(
                   fontSize: 24,
@@ -1406,7 +1540,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   Widget _section(String title) => Padding(
     padding: const EdgeInsets.fromLTRB(2, 12, 2, 10),
-    child: Text(
+    child: CaptainText(
       title,
       style: const TextStyle(
         fontSize: 18,
@@ -1422,7 +1556,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       color: color.withValues(alpha: .12),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: Text(
+    child: CaptainText(
       text,
       style: TextStyle(color: color, fontWeight: FontWeight.bold),
     ),
@@ -1467,7 +1601,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
         children: [
           const Icon(Icons.map_outlined, size: 70, color: captainBlue),
           const SizedBox(height: 12),
-          Text(
+          CaptainText(
             '$stop navigation',
             style: const TextStyle(
               fontSize: 20,
@@ -1476,10 +1610,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-          if (address.isNotEmpty) Text(address),
+          CaptainText(
+            name,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          if (address.isNotEmpty) CaptainText(address),
           const SizedBox(height: 14),
-          Text(
+          CaptainText(
             directions == null
                 ? 'A precise address or coordinates are needed for safe navigation. Ask for the correct location before travelling.'
                 : destination?['address'] == null &&
@@ -1509,25 +1646,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
   }
 
-  Widget _bottomNav() => NavigationBar(
-    selectedIndex: 0,
-    onDestinationSelected: (index) =>
-        go(['dashboard', 'history', 'wallet', 'support', 'profile'][index]),
-    destinations: const [
-      NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-      NavigationDestination(
-        icon: Icon(Icons.list_alt_outlined),
-        label: 'Orders',
-      ),
-      NavigationDestination(
-        icon: Icon(Icons.account_balance_wallet_outlined),
-        label: 'Wallet',
-      ),
-      NavigationDestination(icon: Icon(Icons.help_outline), label: 'Help'),
-      NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
-    ],
-  );
-
   Widget _flowLinks() {
     final previous = previousModule(widget.id);
     final next = nextModule(widget.id);
@@ -1542,8 +1660,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
                   context,
                 ).pushReplacementNamed('/${previous.id}'),
                 icon: const Icon(Icons.arrow_back, size: 18),
-                label: Text(
-                  'Previous: ${previous.title}',
+                label: CaptainText(
+                  'Previous: {section}',
+                  values: {'section': context.tr(previous.title)},
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1555,8 +1674,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 onPressed: () =>
                     Navigator.of(context).pushReplacementNamed('/${next.id}'),
                 icon: const Icon(Icons.arrow_forward, size: 18),
-                label: Text(
-                  'Next: ${next.title}',
+                label: CaptainText(
+                  'Next: {section}',
+                  values: {'section': context.tr(next.title)},
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1576,7 +1696,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
           children: [
             const Padding(
               padding: EdgeInsets.all(18),
-              child: Text(
+              child: CaptainText(
                 'Captain Modules',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
@@ -1588,7 +1708,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
                   final module = captainModules[index];
                   return ListTile(
                     leading: Icon(module.icon, color: captainBlue),
-                    title: Text('${index + 1}. ${module.title}'),
+                    title: CaptainText(
+                      '${index + 1}. ${context.tr(module.title)}',
+                    ),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       go(module.id);

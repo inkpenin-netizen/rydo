@@ -68,10 +68,14 @@ test('captain onboarding and delivery lifecycle', async () => {
   const testOrder = await call('POST', '/api/v1/dev/orders', {}, token);
   assert.equal(testOrder.status, 201);
   assert.equal(testOrder.data.status, 'requested');
-  assert.equal((await call('GET', '/api/v1/orders?status=requested', undefined, token)).data.length, 2);
+  const offers = await call('GET', '/api/v1/orders?status=requested', undefined, token);
+  assert.equal(offers.data.length, 2);
+  assert.deepEqual(offers.data[0].customer, { area: 'Adyar' });
+  assert.deepEqual((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer, { area: 'Adyar' });
   const route = '/api/v1/orders/ORD-98214/actions/';
   assert.equal((await call('POST', route + 'delivered', { proofType: 'otp' }, token)).status, 409);
   for (const action of ['accepted', 'at_pickup']) assert.equal((await call('POST', route + action, {}, token)).status, 200);
+  assert.equal((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer.name, 'Ananya R.');
   assert.equal((await call('POST', route + 'picked_up', {}, token)).status, 400);
   assert.equal((await call('POST', route + 'picked_up', { sealIntact: true }, token)).status, 200);
   assert.equal((await call('POST', route + 'at_delivery', {}, token)).status, 200);
@@ -159,6 +163,56 @@ test('account deletion after delivery removes identity but keeps an unlinked ord
   const record = testStore.data.orders.find((entry) => entry.id === created.data.id);
   assert.equal(record.captainId, null);
   assert.equal(record.captainDeleted, true);
+});
+
+test('password login accepts a username or a verified phone number', async () => {
+  const phone = '+919876543220';
+  const password = 'test password with spaces ';
+  const username = 'Test.Rider';
+  const otpRequest = '/api/v1/auth/otp/request';
+  const otpVerify = '/api/v1/auth/otp/verify';
+  const setup = '/api/v1/auth/credentials';
+  const login = '/api/v1/auth/login';
+  const details = '/api/v1/captain/me';
+
+  const request = await call('POST', otpRequest, { phone });
+  const legacy = await call('POST', otpVerify, { phone, code: request.data.devOtp });
+  assert.equal(legacy.status, 200);
+  assert.equal((await call('POST', setup, { username, password })).status, 401);
+  assert.equal((await call('POST', login, { identifier: phone, password })).status, 401);
+  assert.equal((await call('POST', setup, { username, password }, legacy.data.token)).status, 200);
+  assert.equal((await call('POST', setup, { username, password }, legacy.data.token)).status, 409);
+
+  const account = testStore.data.captains.find((captain) => captain.phone === phone);
+  assert.ok(account.passwordCredential.hash);
+  assert.notEqual(account.passwordCredential.hash, password);
+  const retry = await call('POST', otpRequest, { phone });
+  const bypass = await call('POST', otpVerify, { phone, code: retry.data.devOtp });
+  assert.equal(bypass.status, 409);
+  assert.equal(bypass.data.token, undefined);
+
+  const wrong = await call('POST', login, { identifier: username, password: password.trim() });
+  const missing = await call('POST', login, { identifier: 'unknown.rider', password });
+  assert.equal(wrong.status, 401);
+  assert.deepEqual(wrong, missing);
+
+  for (const identifier of ['TEST.RIDER', '+91 98765 43220']) {
+    const signedIn = await call('POST', login, { identifier, password });
+    assert.equal(signedIn.status, 200);
+    assert.equal(signedIn.data.captain.id, legacy.data.captain.id);
+    assert.equal(signedIn.data.captain.passwordCredential, undefined);
+    const response = await call('GET', details, undefined, signedIn.data.token);
+    assert.equal(response.status, 200);
+    assert.equal(response.data.username, 'test.rider');
+    assert.equal(response.data.passwordCredential, undefined);
+    const updated = await call('PATCH', details, { name: 'Password Captain' }, signedIn.data.token);
+    assert.equal(updated.data.passwordCredential, undefined);
+  }
+
+  const otherPhone = '9876543221';
+  const otherRequest = await call('POST', otpRequest, { phone: otherPhone });
+  const other = await call('POST', otpVerify, { phone: otherPhone, code: otherRequest.data.devOtp });
+  assert.equal((await call('POST', setup, { username: 'TEST.RIDER', password }, other.data.token)).status, 409);
 });
 
 test('API sends protective headers and limits repeated OTP requests', async () => {

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import '../../core/captain_locale.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../core/captain_api.dart';
@@ -131,7 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         setState(() => profile = updated);
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Profile saved')));
+        ).showSnackBar(const SnackBar(content: CaptainText('Profile saved')));
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
@@ -150,12 +151,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My Profile')),
+    appBar: AppBar(title: const CaptainText('My Profile')),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
         if (!api.enabled || api.token == null)
-          const Text('Sign in with the Captain API to edit your profile.'),
+          const CaptainText(
+            'Sign in with the Captain API to edit your profile.',
+          ),
         Center(
           child: CircleAvatar(
             radius: 48,
@@ -170,18 +173,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
         TextButton.icon(
           onPressed: api.enabled && api.token != null ? _choosePhoto : null,
           icon: const Icon(Icons.photo_library_outlined),
-          label: const Text('Change photo'),
+          label: const CaptainText('Change photo'),
         ),
         if (photoData != null)
           TextButton(
             onPressed: () => setState(() => photoData = null),
-            child: const Text('Remove photo'),
+            child: const CaptainText('Remove photo'),
           ),
         const SizedBox(height: 12),
         TextField(
           controller: name,
-          decoration: const InputDecoration(
-            labelText: 'Full name',
+          decoration: InputDecoration(
+            labelText: context.tr('Full name'),
             border: OutlineInputBorder(),
           ),
         ),
@@ -189,28 +192,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
         TextField(
           controller: email,
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(
-            labelText: 'Email',
+          decoration: InputDecoration(
+            labelText: context.tr('Email'),
             border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 14),
         TextField(
           controller: city,
-          decoration: const InputDecoration(
-            labelText: 'City',
+          decoration: InputDecoration(
+            labelText: context.tr('City'),
             border: OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 10),
-        Text(
-          'Phone: ${profile?['phone'] ?? '—'} (contact support to change)',
+        CaptainText(
+          'Phone: {phone} (contact support to change)',
+          values: {'phone': '${profile?['phone'] ?? '—'}'},
           style: Theme.of(context).textTheme.bodySmall,
         ),
         if (error != null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
+            child: CaptainText(
               error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
@@ -218,17 +222,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 18),
         FilledButton(
           onPressed: saving || !api.enabled || api.token == null ? null : _save,
-          child: Text(saving ? 'Saving...' : 'Save profile'),
+          child: CaptainText(saving ? 'Saving...' : 'Save profile'),
         ),
         const Divider(height: 36),
         ListTile(
           leading: const Icon(Icons.settings_outlined),
-          title: const Text('Settings & account'),
+          title: const CaptainText('Settings & account'),
           onTap: () => Navigator.pushNamed(context, '/settings'),
         ),
         ListTile(
           leading: const Icon(Icons.support_agent),
-          title: const Text('Help & support'),
+          title: const CaptainText('Help & support'),
           onTap: () => Navigator.pushNamed(context, '/support'),
         ),
       ],

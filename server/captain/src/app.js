@@ -1,8 +1,8 @@
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { ApiError, required } from './lib/errors.js';
-import { authenticate, logout, requestOtp, verifyOtp } from './modules/auth/service.js';
-import { listOrders, moveOrder, orderFor } from './modules/orders/service.js';
+import { authenticate, loginWithPassword, logout, publicCaptain, requestOtp, setCredentials, verifyOtp } from './modules/auth/service.js';
+import { listOrders, moveOrder, orderFor, orderResponse } from './modules/orders/service.js';
 
 function json(res, status, value) {
   res.set('Cache-Control', 'no-store').status(status).json(value);
@@ -65,7 +65,7 @@ export function createApp(store) {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
-  app.use((req, res, next) => {
+  app.use(async (req, res, next) => {
     try {
       const path = req.path;
       const method = req.method;
@@ -79,7 +79,16 @@ export function createApp(store) {
       }
       if (method === 'POST' && path === '/api/v1/auth/otp/verify') {
         limitAuth(req, 'verify', 30);
-        return json(res, 200, verifyOtp(store, body.phone, body.code));
+        return json(res, 200, verifyOtp(store, body.phone, body.code, body.existingOnly === true));
+      }
+
+      if (method === 'POST' && path === '/api/v1/auth/login') {
+        limitAuth(req, 'login', 20);
+        return json(res, 200, await loginWithPassword(store, body.identifier, body.password));
+      }
+      if (method === 'POST' && path === '/api/v1/auth/credentials') {
+        limitAuth(req, 'credentials', 20);
+        return json(res, 200, await setCredentials(store, req.headers.authorization, body.username, body.password));
       }
 
       const captain = authenticate(store, req.headers.authorization);
@@ -87,7 +96,7 @@ export function createApp(store) {
         logout(store, req.headers.authorization);
         return json(res, 200, { ok: true });
       }
-      if (method === 'GET' && path === '/api/v1/captain/me') return json(res, 200, captain);
+      if (method === 'GET' && path === '/api/v1/captain/me') return json(res, 200, publicCaptain(captain));
       if (method === 'DELETE' && path === '/api/v1/captain/me') {
         const active = store.data.orders.some((order) => order.captainId === captain.id &&
           ['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'failed'].includes(order.status));
@@ -122,7 +131,7 @@ export function createApp(store) {
           Object.assign(captain, changes);
           return captain;
         });
-        return json(res, 200, updated);
+        return json(res, 200, publicCaptain(updated));
       }
       if (method === 'PATCH' && path === '/api/v1/captain/availability') {
         if (typeof body.online !== 'boolean') throw new ApiError(400, 'online must be a boolean');
@@ -143,7 +152,7 @@ export function createApp(store) {
         const own = store.data.orders.filter((order) => order.captainId === captain.id);
         return json(res, 200, { online: captain.online, newOrders: listOrders(store, captain, 'requested').length, inProgress: own.filter((order) => !['delivered', 'failed', 'return_requested'].includes(order.status)).length, deliveries: own.filter((order) => order.status === 'delivered').length, earnings: own.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + order.fee, 0) });
       }
-      if (method === 'GET' && path === '/api/v1/orders') return json(res, 200, listOrders(store, captain, req.query.status));
+      if (method === 'GET' && path === '/api/v1/orders') return json(res, 200, listOrders(store, captain, req.query.status).map(orderResponse));
       if (method === 'POST' && path === '/api/v1/dev/orders') {
         if (process.env.NODE_ENV === 'production') throw new ApiError(404, 'Route not found');
         const order = store.update((data) => {
@@ -151,10 +160,10 @@ export function createApp(store) {
           data.orders.push(entry);
           return entry;
         });
-        return json(res, 201, order);
+        return json(res, 201, orderResponse(order));
       }
       const orderMatch = path.match(/^\/api\/v1\/orders\/([^/]+)(?:\/actions\/([^/]+))?$/);
-      if (orderMatch && method === 'GET' && !orderMatch[2]) return json(res, 200, orderFor(store, captain, orderMatch[1]));
+      if (orderMatch && method === 'GET' && !orderMatch[2]) return json(res, 200, orderResponse(orderFor(store, captain, orderMatch[1])));
       if (orderMatch && method === 'POST' && orderMatch[2]) return json(res, 200, moveOrder(store, captain, orderMatch[1], orderMatch[2], body));
       if (method === 'GET' && path === '/api/v1/earnings') {
         const delivered = store.data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered');

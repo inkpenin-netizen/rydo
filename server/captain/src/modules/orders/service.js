@@ -13,6 +13,12 @@ const requestLifetimeMs = 30_000;
 const isLiveRequest = (order) => order.status === 'requested' &&
   Date.now() < new Date(order.createdAt).getTime() + requestLifetimeMs;
 
+export function orderResponse(order) {
+  if (order.status !== 'requested') return order;
+  // Only the drop-off locality is needed to evaluate an unassigned request.
+  return { ...order, customer: { area: order.customer?.area } };
+}
+
 export function listOrders(store, captain, status) {
   return store.data.orders.filter((order) =>
     (order.captainId === captain.id || (isLiveRequest(order) && captain.online)) &&

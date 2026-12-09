@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/captain_locale.dart';
 
 class LegalInfoScreen extends StatelessWidget {
   const LegalInfoScreen({super.key, required this.disclaimer});
@@ -6,14 +7,16 @@ class LegalInfoScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(disclaimer ? 'Disclaimer' : 'Privacy policy')),
+    appBar: AppBar(
+      title: CaptainText(disclaimer ? 'Disclaimer' : 'Privacy policy'),
+    ),
     body: ListView(
       padding: const EdgeInsets.all(20),
       children: [
         const Card(
           child: Padding(
             padding: EdgeInsets.all(16),
-            child: Text(
+            child: CaptainText(
               'Development notice — this is not a finalized public policy. Add the service operator’s identity, contact details, retention schedule, and legal review before launch.',
             ),
           ),
@@ -70,9 +73,9 @@ class LegalInfoScreen extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        CaptainText(title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 6),
-        Text(body),
+        CaptainText(body),
       ],
     ),
   );

@@ -78,13 +78,34 @@ class CaptainApi {
     return result?['devOtp'] as String?;
   }
 
-  Future<void> verifyOtp(String phone, String code) async {
+  Future<void> verifyOtp(
+    String phone,
+    String code, {
+    bool existingOnly = false,
+  }) async {
     final result = await request('POST', '/auth/otp/verify', {
       'phone': phone,
       'code': code,
+      if (existingOnly) 'existingOnly': true,
     });
     token = result?['token'] as String?;
     currentOrderId = null;
+  }
+
+  Future<void> login(String identifier, String password) async {
+    final result = await request('POST', '/auth/login', {
+      'identifier': identifier,
+      'password': password,
+    });
+    token = result?['token'] as String?;
+    currentOrderId = null;
+  }
+
+  Future<void> setCredentials(String username, String password) async {
+    await request('POST', '/auth/credentials', {
+      'username': username,
+      'password': password,
+    });
   }
 
   Future<void> setAvailability(bool online) async =>
@@ -134,14 +155,16 @@ class CaptainApi {
   Future<List<dynamic>> orderHistory() async =>
       (await request('GET', '/orders')) as List<dynamic>? ?? [];
 
-  Future<Map<String, dynamic>?> loadAvailableOrder() async {
-    final result = await request('GET', '/orders?status=requested');
-    if (result == null) return null;
-    final orders = result as List<dynamic>;
-    if (orders.isEmpty) return null;
-    final order = Map<String, dynamic>.from(orders.first as Map);
-    return order;
+  Future<List<Map<String, dynamic>>> loadAvailableOrders() async {
+    final result = await request('GET', '/orders?status=requested') as List?;
+    return [
+      for (final order in result ?? const [])
+        if (order is Map) Map<String, dynamic>.from(order),
+    ];
   }
+
+  Future<Map<String, dynamic>?> loadAvailableOrder() async =>
+      (await loadAvailableOrders()).firstOrNull;
 
   Future<void> acceptOrder(String orderId) async {
     await request('POST', '/orders/$orderId/actions/accepted', {});

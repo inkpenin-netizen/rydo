@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../core/captain_locale.dart';
 import 'package:video_player/video_player.dart';
 
 import '../onboarding/onboarding_screen.dart';
@@ -111,7 +112,7 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
                   backgroundColor: Colors.black54,
                   foregroundColor: Colors.white,
                 ),
-                child: const Text('Skip'),
+                child: const CaptainText('Skip'),
               ),
             ),
           ),

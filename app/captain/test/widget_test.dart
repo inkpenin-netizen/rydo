@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:captain/src/app.dart';
 import 'package:captain/src/core/module_catalog.dart';
+import 'package:captain/src/core/captain_tabs.dart';
 import 'package:captain/src/features/errors/error_screen.dart';
 
 void main() {
@@ -13,13 +14,14 @@ void main() {
     await tester.pumpWidget(const CaptainApp(showSplash: false));
     Navigator.of(tester.element(find.byType(Scaffold).first)).pushNamed('/kyc');
     await tester.pumpAndSettle();
-    expect(find.text('Complete Your KYC'), findsOneWidget);
+    expect(find.text('Upload your documents'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Identity Proof'));
     await tester.pumpAndSettle();
-    expect(find.text('Accepted Documents'), findsOneWidget);
-    await tester.ensureVisible(find.text('Upload & Continue'));
-    await tester.tap(find.text('Upload & Continue'));
+    expect(find.text('Aadhaar Card'), findsOneWidget);
+    expect(find.text('Upload here'), findsOneWidget);
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Please select a file to continue.'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -33,7 +35,39 @@ void main() {
     expect(find.text('Get Started'), findsOneWidget);
   });
 
-  testWidgets('login validates phone and lets returning captains sign in', (
+  for (final identifier in ['rider.name', '98765 43210']) {
+    testWidgets('login requires a password for $identifier', (tester) async {
+      tester.view.physicalSize = const Size(320, 642);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const CaptainApp(showSplash: false));
+      await _tap(tester, 'Skip');
+      await _tap(tester, 'Login');
+      await _tap(tester, 'Continue');
+      expect(find.text('Enter your credentials'), findsOneWidget);
+      await _tap(tester, 'Continue');
+      expect(
+        find.text('Enter a valid username or phone number.'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextFormField).first, identifier);
+      await _tap(tester, 'Continue');
+      expect(find.text('Enter your password.'), findsOneWidget);
+      final password = find.byType(EditableText).last;
+      expect(tester.widget<EditableText>(password).obscureText, isTrue);
+      await tester.ensureVisible(find.byTooltip('Show password'));
+      await tester.tap(find.byTooltip('Show password'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(password).obscureText, isFalse);
+      await tester.enterText(find.byType(TextFormField).last, 'test-password');
+      await _tap(tester, 'Continue');
+      expect(find.byTooltip('Home'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('onboarding fits a small phone and Skip opens welcome', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 642);
@@ -41,42 +75,33 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const CaptainApp(showSplash: false));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Send OTP'));
-    await tester.tap(find.text('Send OTP'));
-    await tester.pumpAndSettle();
-    expect(find.text('Enter a valid mobile number'), findsOneWidget);
-    await tester.ensureVisible(find.text('Login'));
-    await tester.tap(find.text('Login'));
-    await tester.pumpAndSettle();
-    expect(find.text('Welcome Back'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '9876543210');
-    await tester.ensureVisible(find.text('Send OTP'));
-    await tester.tap(find.text('Send OTP'));
-    await tester.pumpAndSettle();
-    expect(find.text('Verify your number'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), '123');
-    await tester.ensureVisible(find.text('Verify & Continue'));
-    await tester.tap(find.text('Verify & Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Enter the 6-digit OTP'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    expect(find.text('Sign Up'), findsOneWidget);
   });
-  testWidgets('onboarding fits a small phone and Skip opens login', (
+  testWidgets('language applies on Continue across Captain routes', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(320, 642);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const CaptainApp(showSplash: false));
+    await _tap(tester, 'Skip');
+    await _tap(tester, 'Login');
+    await _tap(tester, 'தமிழ்');
+    expect(find.text('Choose your language'), findsOneWidget);
+    await _tap(tester, 'Continue');
+    final scaffold = tester.element(find.byType(Scaffold).first);
+    expect(Localizations.localeOf(scaffold), const Locale('ta'));
+    expect(find.text('Enter your credentials'), findsNothing);
+    Navigator.of(scaffold).pushNamed('/settings');
     await tester.pumpAndSettle();
+    await _tap(tester, 'மொழி');
+    await _tap(tester, 'हिंदी');
+    await _tap(tester, 'தொடரவும்');
+    expect(find.text('सेटिंग्स'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
-    expect(find.text('Send OTP'), findsOneWidget);
   });
+
   testWidgets('error illustrations render on their routes', (tester) async {
     await tester.pumpWidget(const CaptainApp(showSplash: false));
     for (final kind in CaptainErrorKind.values) {
@@ -107,21 +132,23 @@ void main() {
       await tester.pumpAndSettle();
     }
   });
-  testWidgets('four onboarding pages lead to login', (tester) async {
+  testWidgets('onboarding advances after 1200 ms and loops to page one', (
+    tester,
+  ) async {
     await tester.pumpWidget(const CaptainApp(showSplash: false));
-    expect(find.text('Deliver Medicines\nSafely & On Time'), findsOneWidget);
-    await tester.tap(find.text('Get Started'));
+    await tester.pump(const Duration(milliseconds: 1199));
+    expect(find.text('Deliver with Confidence'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
-    expect(find.text('Receive & Pick Up\nOrders Easily'), findsOneWidget);
-    await tester.tap(find.text('Get Started'));
+    expect(find.text('Faster Routes, Zero Guesswork'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1200));
     await tester.pumpAndSettle();
-    expect(find.text('Navigate & Deliver\nHassle-Free'), findsOneWidget);
-    await tester.tap(find.text('Get Started'));
+    expect(find.text('Drive More, Earn More'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1199));
+    expect(find.text('Drive More, Earn More'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
-    expect(find.text('Earn, Track & Grow'), findsOneWidget);
-    await tester.tap(find.text('Get Started'));
-    await tester.pumpAndSettle();
-    expect(find.text('Send OTP'), findsOneWidget);
+    expect(find.text('Deliver with Confidence'), findsOneWidget);
   });
 
   testWidgets('all Captain module routes render', (tester) async {
@@ -133,23 +160,23 @@ void main() {
       navigator.pushNamed('/${module.id}');
       await tester.pumpAndSettle();
       expect(
-        find.text(
-          module.id == 'login'
-              ? 'Send OTP'
-              : module.id == 'registration'
-              ? 'Create Your Account'
-              : module.id == 'profile'
-              ? 'My Profile'
-              : module.id == 'dashboard'
-              ? 'Home'
-              : module.id == 'order_details'
-              ? 'Delivery Task'
-              : module.id == 'kyc'
-              ? 'Complete Your KYC'
-              : module.id == 'support'
-              ? 'Help & Support'
-              : module.title,
-        ),
+        module.id == 'dashboard'
+            ? find.byTooltip('Home')
+            : find.text(
+                module.id == 'login'
+                    ? 'Enter your credentials'
+                    : module.id == 'registration'
+                    ? 'Enter your details'
+                    : module.id == 'profile'
+                    ? 'My Profile'
+                    : module.id == 'order_details'
+                    ? 'Delivery Task'
+                    : module.id == 'kyc'
+                    ? 'Upload your documents'
+                    : module.id == 'support'
+                    ? 'Help & Support'
+                    : module.title,
+              ),
         findsWidgets,
       );
       navigator.pop();
@@ -184,31 +211,30 @@ void main() {
 
   testWidgets('demo navigation follows the delivery modules', (tester) async {
     await tester.pumpWidget(const CaptainApp(showSplash: false));
-    for (var page = 0; page < 4; page++) {
-      await tester.tap(find.text('Get Started'));
-      await tester.pumpAndSettle();
-    }
-    await tester.enterText(find.byType(TextFormField), '9876543210');
-    await tester.ensureVisible(find.text('Send OTP'));
-    await tester.tap(find.text('Send OTP'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), '123456');
-    await tester.ensureVisible(find.text('Verify & Continue'));
-    await tester.tap(find.text('Verify & Continue'));
-    await tester.pumpAndSettle();
+    // Get Started also responds while the carousel is animating.
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.pump(const Duration(milliseconds: 80));
+    await _tap(tester, 'Get Started');
+    await _tap(tester, 'Sign Up');
+    await _tap(tester, 'Continue');
     await tester.enterText(find.byType(TextFormField).at(0), 'Test Captain');
     await tester.enterText(
       find.byType(TextFormField).at(1),
       'captain@example.com',
     );
+    await tester.enterText(find.byType(TextFormField).at(2), '9876543210');
+    await _tap(tester, 'Send OTP');
+    await tester.enterText(find.byType(TextFormField).at(3), '123456');
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chennai').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue'));
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await _tap(tester, 'Continue');
+    expect(find.text('Set up your login'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'test.rider');
+    await tester.enterText(find.byType(TextFormField).last, 'test-password');
+    await _tap(tester, 'Continue');
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -220,10 +246,14 @@ void main() {
         continue;
       }
       if (index == moduleIndex('dashboard')) {
-        await tester.ensureVisible(find.text('Available\nOrders'));
-        await tester.tap(find.text('Available\nOrders'));
+        await tester.tap(find.byKey(const ValueKey(CaptainTab.orders)));
         await tester.pumpAndSettle();
-        index++;
+        expect(find.text('Available Package Orders (0)'), findsOneWidget);
+        Navigator.of(
+          tester.element(find.byType(Scaffold).first),
+        ).pushNamed('/order_details');
+        await tester.pumpAndSettle();
+        index = moduleIndex('order_details') - 1;
         continue;
       }
       final next = captainModules[index + 1];
@@ -237,9 +267,20 @@ void main() {
       await tester.tap(link);
       await tester.pumpAndSettle();
       expect(
-        find.text(next.id == 'dashboard' ? 'Home' : next.id == 'order_details' ? 'Delivery Task' : next.title),
+        next.id == 'dashboard'
+            ? find.byTooltip('Home')
+            : find.text(
+                next.id == 'order_details' ? 'Delivery Task' : next.title,
+              ),
         findsWidgets,
       );
     }
   });
+}
+
+Future<void> _tap(WidgetTester tester, String text) async {
+  final target = find.text(text);
+  await tester.ensureVisible(target);
+  await tester.tap(target);
+  await tester.pumpAndSettle();
 }

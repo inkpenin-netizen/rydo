@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/captain_locale.dart';
 import '../../core/app_palette.dart';
 
 enum CaptainErrorKind {
@@ -57,7 +58,7 @@ class CaptainErrorScreen extends StatelessWidget {
     backgroundColor: Colors.white,
     appBar: AppBar(
       backgroundColor: Colors.white,
-      title: const Text('MediRoute Captain'),
+      title: const CaptainText('MediRoute Captain'),
     ),
     body: SafeArea(
       child: Padding(
@@ -72,7 +73,7 @@ class CaptainErrorScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
+            CaptainText(
               kind.title,
               textAlign: TextAlign.center,
               style: const TextStyle(
@@ -82,7 +83,7 @@ class CaptainErrorScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Text(
+            CaptainText(
               kind.description,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 16, color: AppPalette.navy),
@@ -102,7 +103,7 @@ class CaptainErrorScreen extends StatelessWidget {
                     Navigator.of(context).pop(true);
                   }
                 },
-                child: Text(
+                child: CaptainText(
                   kind == CaptainErrorKind.sessionExpired
                       ? 'Sign In'
                       : kind == CaptainErrorKind.applicationCrash
@@ -132,7 +133,7 @@ class CaptainCrashFallback extends StatelessWidget {
           children: [
             Image.asset(CaptainErrorKind.applicationCrash.image, height: 180),
             const SizedBox(height: 12),
-            Text(
+            CaptainText(
               CaptainErrorKind.applicationCrash.title,
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),

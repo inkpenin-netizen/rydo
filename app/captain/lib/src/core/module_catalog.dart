@@ -16,11 +16,7 @@ const captainModules = <CaptainModule>[
   CaptainModule('vehicle', 'Vehicle Management', Icons.two_wheeler),
   CaptainModule('dashboard', 'Dashboard', Icons.dashboard_outlined),
   CaptainModule('availability', 'Availability', Icons.toggle_on_outlined),
-  CaptainModule(
-    'order_request',
-    'Order Request',
-    Icons.notifications_active_outlined,
-  ),
+  CaptainModule('order_request', 'Orders', Icons.notifications_active_outlined),
   CaptainModule('order_details', 'Order Details', Icons.receipt_long_outlined),
   CaptainModule('pickup_navigation', 'Pickup Navigation', Icons.map_outlined),
   CaptainModule(

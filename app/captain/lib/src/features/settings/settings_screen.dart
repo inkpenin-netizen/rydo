@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/captain_api.dart';
+import '../../core/captain_locale.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -54,18 +55,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete account?'),
-        content: const Text(
+        title: const CaptainText('Delete account?'),
+        content: const CaptainText(
           'This removes your profile, photo, support tickets, and sessions from this development service. It cannot be undone. Active deliveries must be resolved first.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const CaptainText('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete account'),
+            child: const CaptainText('Delete account'),
           ),
         ],
       ),
@@ -111,40 +112,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Settings')),
+    appBar: AppBar(title: const CaptainText('Settings')),
     body: ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        ListTile(
+          leading: const Icon(Icons.language),
+          title: CaptainText('Language'),
+          subtitle: Text(captainLanguages[Localizations.localeOf(context)]!),
+          onTap: () => Navigator.pushNamed(context, '/language'),
+        ),
         SwitchListTile(
-          title: const Text('Notifications'),
-          subtitle: const Text('Save your notification preference'),
+          title: const CaptainText('Notifications'),
+          subtitle: const CaptainText('Save your notification preference'),
           value: notifications,
           onChanged: _setNotifications,
         ),
         const ListTile(
           leading: Icon(Icons.map_outlined),
-          title: Text('Navigation'),
-          subtitle: Text('Google Maps'),
+          title: CaptainText('Navigation'),
+          subtitle: CaptainText('Google Maps'),
         ),
         ListTile(
           leading: const Icon(Icons.privacy_tip_outlined),
-          title: const Text('Privacy policy'),
+          title: const CaptainText('Privacy policy'),
           onTap: () => Navigator.pushNamed(context, '/privacy'),
         ),
         ListTile(
           leading: const Icon(Icons.info_outline),
-          title: const Text('Disclaimer'),
+          title: const CaptainText('Disclaimer'),
           onTap: () => Navigator.pushNamed(context, '/disclaimer'),
         ),
         ListTile(
           leading: const Icon(Icons.support_agent),
-          title: const Text('Help & support'),
+          title: const CaptainText('Help & support'),
           onTap: () => Navigator.pushNamed(context, '/support'),
         ),
         if (error != null)
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Text(
+            child: CaptainText(
               error!,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
@@ -152,16 +159,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const Divider(),
         ListTile(
           leading: const Icon(Icons.logout),
-          title: const Text('Log out'),
+          title: const CaptainText('Log out'),
           onTap: _logout,
         ),
         ListTile(
           leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
-          title: const Text(
+          title: const CaptainText(
             'Delete account',
             style: TextStyle(color: Colors.red),
           ),
-          onTap: busy || !api.enabled || api.token == null ? null : _deleteAccount,
+          onTap: busy || !api.enabled || api.token == null
+              ? null
+              : _deleteAccount,
         ),
       ],
     ),

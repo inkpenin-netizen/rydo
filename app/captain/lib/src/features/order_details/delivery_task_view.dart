@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/captain_locale.dart';
 import '../../core/google_maps_navigation.dart';
 import '../../core/phone_call.dart';
 
@@ -50,7 +51,7 @@ class DeliveryTaskView extends StatelessWidget {
   void _message(BuildContext context, String text) =>
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(text)));
+        ..showSnackBar(SnackBar(content: CaptainText(text)));
   Future<void> _call(
     BuildContext context,
     Map<String, dynamic>? destination,
@@ -121,7 +122,7 @@ class DeliveryTaskView extends StatelessWidget {
                           color: _blue,
                         ),
                         const SizedBox(height: 12),
-                        const Text(
+                        const CaptainText(
                           'No active order selected',
                           style: TextStyle(
                             color: _navy,
@@ -131,7 +132,7 @@ class DeliveryTaskView extends StatelessWidget {
                         ),
                         TextButton(
                           onPressed: () => navigate('order_request'),
-                          child: const Text('View available orders'),
+                          child: const CaptainText('View available orders'),
                         ),
                       ],
                     ),
@@ -200,7 +201,7 @@ class DeliveryTaskView extends StatelessWidget {
                                   ),
                                 ),
                                 icon: const Icon(Icons.near_me),
-                                label: Text(switch (_status) {
+                                label: CaptainText(switch (_status) {
                                   'picked_up' => 'Continue to Customer',
                                   'at_delivery' => 'Verify Delivery',
                                   'at_pickup' => 'Verify Pickup',
@@ -251,7 +252,7 @@ class DeliveryTaskView extends StatelessWidget {
                       width: 30,
                       height: 30,
                       child: IconButton(
-                        tooltip: 'Back',
+                        tooltip: context.tr('Back'),
                         padding: EdgeInsets.zero,
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.white,
@@ -279,7 +280,7 @@ class DeliveryTaskView extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
                         icon: const Icon(Icons.headset_mic_outlined, size: 16),
-                        label: const Text(
+                        label: const CaptainText(
                           'Help',
                           style: TextStyle(
                             fontSize: 12,
@@ -291,7 +292,7 @@ class DeliveryTaskView extends StatelessWidget {
                   ],
                 ),
                 const Spacer(),
-                const Text(
+                const CaptainText(
                   'Delivery Task',
                   style: TextStyle(
                     color: Colors.white,
@@ -300,7 +301,7 @@ class DeliveryTaskView extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const Text(
+                const CaptainText(
                   'Active Medical Order',
                   style: TextStyle(color: Colors.white, fontSize: 14),
                 ),
@@ -338,7 +339,7 @@ class DeliveryTaskView extends StatelessWidget {
           color: color,
           borderRadius: BorderRadius.circular(15),
         ),
-        child: Text(
+        child: CaptainText(
           text,
           style: TextStyle(
             color: foreground,
@@ -372,8 +373,9 @@ class DeliveryTaskView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Order #${order?['id'] ?? ''}',
+                    CaptainText(
+                      'Order #{order}',
+                      values: {'order': '${order?['id'] ?? ''}'},
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -382,7 +384,7 @@ class DeliveryTaskView extends StatelessWidget {
                         fontSize: 15,
                       ),
                     ),
-                    const Text(
+                    const CaptainText(
                       'Medical Delivery',
                       style: TextStyle(fontSize: 11, color: Color(0xFF556E8D)),
                     ),
@@ -437,7 +439,7 @@ class DeliveryTaskView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  CaptainText(
                     value,
                     style: const TextStyle(
                       color: _navy,
@@ -445,7 +447,7 @@ class DeliveryTaskView extends StatelessWidget {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  Text(
+                  CaptainText(
                     label,
                     style: const TextStyle(
                       color: Color(0xFF6B7E95),
@@ -526,7 +528,7 @@ class DeliveryTaskView extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 5),
-                  Text(
+                  CaptainText(
                     labels[i],
                     textAlign: TextAlign.center,
                     style: TextStyle(
@@ -579,7 +581,7 @@ class DeliveryTaskView extends StatelessWidget {
               Positioned(
                 left: 7,
                 top: 5,
-                child: Text(
+                child: CaptainText(
                   demo ? 'Route preview' : 'Route illustration',
                   style: const TextStyle(
                     color: Color(0xFF57728B),
@@ -610,7 +612,7 @@ class DeliveryTaskView extends StatelessWidget {
                         children: [
                           const Icon(Icons.location_on, size: 14, color: _blue),
                           const SizedBox(width: 3),
-                          Text(
+                          CaptainText(
                             '$_distance • $_eta',
                             style: const TextStyle(
                               color: _navy,
@@ -651,7 +653,7 @@ class DeliveryTaskView extends StatelessWidget {
                 pickup ? 'Pickup from Medical Shop' : 'Deliver to Customer',
               ),
               const SizedBox(height: 4),
-              Text(
+              CaptainText(
                 '${destination?['name'] ?? (pickup ? 'Medical shop' : 'Customer')}',
                 style: const TextStyle(
                   color: _navy,
@@ -668,7 +670,7 @@ class DeliveryTaskView extends StatelessWidget {
                     size: 12,
                   ),
                   Expanded(
-                    child: Text(
+                    child: CaptainText(
                       address,
                       style: const TextStyle(
                         color: _navy,
@@ -724,7 +726,7 @@ class DeliveryTaskView extends StatelessWidget {
             Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
+                child: CaptainText(
                   label,
                   style: TextStyle(
                     color: filled ? Colors.white : _navy,
@@ -754,7 +756,7 @@ class DeliveryTaskView extends StatelessWidget {
           ),
           child: const Icon(Icons.inventory, color: _teal, size: 28),
         ),
-        title: const Text(
+        title: const CaptainText(
           'Package Details',
           style: TextStyle(
             color: _navy,
@@ -762,14 +764,15 @@ class DeliveryTaskView extends StatelessWidget {
             fontWeight: FontWeight.w900,
           ),
         ),
-        subtitle: Text(
-          'Medicines (${order?['items'] ?? 0} items)',
+        subtitle: CaptainText(
+          'Medicines ({count} items)',
+          values: {'count': '${order?['items'] ?? 0}'},
           style: const TextStyle(color: _navy, fontSize: 12),
         ),
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(
+            child: CaptainText(
               order?['sealIntact'] == true
                   ? 'Package seal confirmed'
                   : 'Check that the package is sealed at pickup.',
@@ -779,10 +782,11 @@ class DeliveryTaskView extends StatelessWidget {
           const SizedBox(height: 5),
           Align(
             alignment: Alignment.centerLeft,
-            child: Text(
+            child: CaptainText(
               order?['collect'] == null
                   ? 'Payment: Prepaid'
-                  : 'Collect ₹${order!['collect']} on delivery',
+                  : 'Collect ₹{amount} on delivery',
+              values: {'amount': '${order?['collect'] ?? 0}'},
               style: const TextStyle(color: _navy, fontSize: 12),
             ),
           ),

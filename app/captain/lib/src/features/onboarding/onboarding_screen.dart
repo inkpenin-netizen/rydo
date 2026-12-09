@@ -1,189 +1,194 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../core/app_palette.dart';
-import '../login/login_screen.dart';
+import '../../core/captain_locale.dart';
+
+const _cyan = AppPalette.cyan;
+const _dotBlue = AppPalette.navy;
+const _transitionDuration = Duration(milliseconds: 320);
+const _autoScrollDelay = Duration(milliseconds: 1200);
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
+
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _controller = PageController();
-  int _page = 0;
-  static const _pages = [
+  static const _slides = [
     _Slide(
       'delivery',
-      'Deliver Medicines\nSafely ',
-      '& On Time',
-      'Pick up from medical stores\nand deliver to customers.',
-    ),
-    _Slide(
-      'pickup',
-      'Receive & Pick Up\n',
-      'Orders Easily',
-      'Get assigned orders from nearby\nmedical stores and pick up\nsealed packages.',
+      'Deliver with Confidence',
+      'Easy pickup alerts, clear drop-off instructions, and contactless confirmation ',
+      'on every order.',
     ),
     _Slide(
       'navigation',
-      'Navigate & Deliver\n',
-      'Hassle-Free',
-      'Get real-time route guidance,\ntrack your delivery and\ncomplete it with OTP.',
+      'Faster Routes, Zero Guesswork',
+      'Turn-by-turn navigation optimized for traffic so you reach every doorstep ',
+      'on time.',
     ),
     _Slide(
       'earnings',
-      'Earn, Track ',
-      '& Grow',
-      'Track your earnings, view\ndelivery history and unlock\nperformance rewards.',
+      'Drive More, Earn More',
+      'Track your daily income in real time with instant payouts and ',
+      'peak-hour bonuses.',
     ),
   ];
 
+  final _controller = PageController();
+  Timer? _autoScrollTimer;
+  int _page = 0;
+  bool _leaving = false;
+
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _scheduleAutoScroll();
   }
 
-  void _login() => Navigator.of(context).pushReplacement(
-    MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-  );
+  void _scheduleAutoScroll() {
+    _autoScrollTimer?.cancel();
+    if (_leaving) return;
+    _autoScrollTimer = Timer(_autoScrollDelay, () {
+      if (_controller.hasClients &&
+          !_controller.position.isScrollingNotifier.value &&
+          ModalRoute.isCurrentOf(context) != false) {
+        _goToPage((_page + 1) % _slides.length);
+      }
+    });
+  }
 
-  void _next() {
-    if (_page == _pages.length - 1) {
-      _login();
-    } else {
-      _controller.nextPage(
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeInOut,
-      );
+  bool _handleScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification) {
+      _autoScrollTimer?.cancel();
+    } else if (notification is ScrollEndNotification) {
+      _scheduleAutoScroll();
+    }
+    return false;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    for (final slide in _slides) {
+      precacheImage(slide.image, context);
     }
   }
 
   @override
+  void dispose() {
+    _autoScrollTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _openWelcome() {
+    if (_leaving) return;
+    _leaving = true;
+    _autoScrollTimer?.cancel();
+    Navigator.of(context).pushReplacementNamed('/welcome');
+  }
+
+  void _goToPage(int index) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.jumpToPage(index);
+      return;
+    }
+    _controller.animateToPage(
+      index,
+      duration: _transitionDuration,
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF4FDFE),
+    backgroundColor: Colors.white,
     body: SafeArea(
       child: Center(
         child: FittedBox(
           fit: BoxFit.contain,
           child: SizedBox(
-            width: 391,
-            height: 778,
+            width: 378,
+            height: 784,
             child: Stack(
               children: [
-                const Positioned.fill(child: CustomPaint(painter: _Waves())),
                 Positioned(
-                  right: 8,
                   top: 0,
+                  right: 14,
                   child: TextButton(
-                    onPressed: _login,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Skip',
-                          style: TextStyle(
-                            color: AppPalette.navy,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right,
-                          color: AppPalette.navy,
-                          size: 22,
-                        ),
-                      ],
-                    ),
+                    onPressed: _openWelcome,
+                    style: TextButton.styleFrom(foregroundColor: _dotBlue),
+                    child: const CaptainText('Skip'),
                   ),
                 ),
-                Positioned(
-                  top: 44,
-                  left: 32,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(25),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppPalette.cyan.withValues(alpha: .14),
-                          blurRadius: 5,
-                        ),
-                      ],
-                    ),
-                    child: const Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 11,
-                          backgroundColor: AppPalette.cyan,
-                          child: Icon(Icons.add, size: 23, color: Colors.white),
-                        ),
-                        SizedBox(width: 7),
-                        Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: 'Medi',
-                                style: TextStyle(color: AppPalette.navy),
-                              ),
-                              TextSpan(
-                                text: 'Route',
-                                style: TextStyle(color: AppPalette.cyan),
-                              ),
-                            ],
-                          ),
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 96,
+                const Positioned(
+                  top: 65,
                   left: 0,
                   right: 0,
-                  height: 500,
-                  child: PageView.builder(
-                    controller: _controller,
-                    itemCount: _pages.length,
-                    onPageChanged: (value) => setState(() => _page = value),
-                    itemBuilder: (_, index) =>
-                        _SlideContent(slide: _pages[index]),
+                  child: CaptainText(
+                    'rydo',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: 'Pacifico',
+                      fontSize: 54,
+                      color: _cyan,
+                    ),
                   ),
                 ),
                 Positioned(
-                  top: 605,
+                  top: 211,
+                  bottom: 218,
+                  left: 0,
+                  right: 0,
+                  child: NotificationListener<ScrollNotification>(
+                    onNotification: _handleScroll,
+                    child: PageView(
+                      controller: _controller,
+                      onPageChanged: (index) => setState(() => _page = index),
+                      children: [
+                        for (final slide in _slides)
+                          _SlideContent(slide: slide),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 602,
                   left: 0,
                   right: 0,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      for (var index = 0; index < _pages.length; index++)
+                      for (var index = 0; index < _slides.length; index++)
                         Semantics(
-                          label: 'Page ${index + 1} of ${_pages.length}',
+                          label: context.tr('Page {number} of {total}', {
+                            'number': '${index + 1}',
+                            'total': '${_slides.length}',
+                          }),
                           selected: index == _page,
-                          child: GestureDetector(
-                            onTap: () => _controller.animateToPage(
-                              index,
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            ),
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              width: index == _page ? 14 : 11,
-                              height: index == _page ? 14 : 11,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: index == _page
-                                    ? AppPalette.cyan
-                                    : const Color(0xFF80E6DD),
+                          child: InkWell(
+                            onTap: () => _goToPage(index),
+                            child: SizedBox(
+                              width: 20,
+                              height: 48,
+                              child: Center(
+                                child: AnimatedContainer(
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : const Duration(milliseconds: 180),
+                                  width: index == _page ? 11 : 6,
+                                  height: index == _page ? 11 : 6,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: index == _page ? _cyan : _dotBlue,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -192,53 +197,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                 ),
                 Positioned(
-                  top: 654,
-                  left: 32,
-                  right: 32,
-                  height: 52,
-                  child: Semantics(
-                    button: true,
-                    child: Material(
-                      color: AppPalette.navy,
-                      borderRadius: BorderRadius.circular(28),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _next,
-                        child: Stack(
-                          children: [
-                            const Positioned.fill(
-                              child: CustomPaint(painter: _ButtonAccent()),
-                            ),
-                            const Positioned(
-                              left: 0,
-                              right: 60,
-                              top: 0,
-                              bottom: 0,
-                              child: Center(
-                                child: Text(
-                                  'Get Started',
-                                  style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const Positioned(
-                              right: 22,
-                              top: 0,
-                              bottom: 0,
-                              child: Icon(
-                                Icons.arrow_forward,
-                                color: AppPalette.navy,
-                                size: 25,
-                              ),
-                            ),
-                          ],
-                        ),
+                  top: 670,
+                  left: 19,
+                  right: 13,
+                  height: 62,
+                  child: FilledButton(
+                    onPressed: _openWelcome,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _cyan,
+                      foregroundColor: Colors.white,
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
+                    child: const CaptainText('Get Started'),
                   ),
                 ),
               ],
@@ -251,158 +225,70 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 class _Slide {
-  const _Slide(this.asset, this.title, this.accent, this.description);
-  final String asset, title, accent, description;
+  const _Slide(this.asset, this.title, this.description, this.accent);
+
+  final String asset, title, description, accent;
+
+  ImageProvider get image => ResizeImage(
+    AssetImage('assets/images/onboarding/$asset.png'),
+    width: 1080,
+  );
 }
 
 class _SlideContent extends StatelessWidget {
   const _SlideContent({required this.slide});
+
   final _Slide slide;
+
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      SizedBox(
-        height: 300,
-        width: 391,
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) => const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.transparent,
-              Colors.white,
-              Colors.white,
-              Colors.transparent,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24),
+    child: Column(
+      children: [
+        CaptainText(
+          slide.title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: 'Libre Baskerville',
+            fontSize: 23,
+            fontWeight: FontWeight.w700,
+            color: Colors.black,
+            height: 1.25,
+          ),
+        ),
+        const SizedBox(height: 15),
+        Text.rich(
+          TextSpan(
+            text: context.tr(slide.description),
+            children: [
+              TextSpan(
+                text: context.tr(slide.accent),
+                style: const TextStyle(color: _cyan),
+              ),
             ],
-            stops: [0, .12, .88, 1],
-          ).createShader(bounds),
-          child: Image.asset(
-            'assets/images/onboarding/${slide.asset}.png',
-            fit: BoxFit.contain,
-            semanticLabel: '${slide.title}${slide.accent}',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontFamily: 'Libre Baskerville',
+            fontSize: 12,
+            color: Colors.black,
+            height: 1.55,
           ),
         ),
-      ),
-      const SizedBox(height: 29),
-      SizedBox(
-        width: 351,
-        height: 82,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: slide.title),
-                TextSpan(
-                  text: slide.accent,
-                  style: const TextStyle(color: AppPalette.cyan),
-                ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppPalette.ink,
-              fontSize: 33,
-              fontWeight: FontWeight.w800,
-              height: 1.16,
-              letterSpacing: -.9,
+        Expanded(
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Image(
+              image: slide.image,
+              width: 330,
+              height: 220,
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
             ),
           ),
         ),
-      ),
-      const SizedBox(height: 18),
-      SizedBox(
-        width: 351,
-        height: 71,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.topCenter,
-          child: Text(
-            slide.description,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppPalette.navy,
-              fontSize: 19,
-              height: 1.25,
-            ),
-          ),
-        ),
-      ),
-    ],
+        const SizedBox(height: 5),
+      ],
+    ),
   );
-}
-
-class _ButtonAccent extends CustomPainter {
-  const _ButtonAccent();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..moveTo(size.width - 54, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(size.width - 83, size.height)
-      ..cubicTo(
-        size.width - 72,
-        size.height,
-        size.width - 68,
-        0,
-        size.width - 54,
-        0,
-      )
-      ..close();
-    canvas.drawPath(
-      path,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [AppPalette.mint, Color(0xFF9AF0E7)],
-        ).createShader(Offset.zero & size),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _Waves extends CustomPainter {
-  const _Waves();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final top = Path()
-      ..moveTo(w * .67, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, 62)
-      ..cubicTo(w * .90, 40, w * .77, 39, w * .67, 0)
-      ..close();
-    canvas.drawPath(top, Paint()..color = const Color(0xFF97F1E9));
-    final pale = Path()
-      ..moveTo(0, h - 43)
-      ..cubicTo(w * .28, h + 16, w * .48, h - 4, w, h - 67)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(
-      pale,
-      Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFFC4F6F2), Color(0xFF58DBD8)],
-        ).createShader(Offset.zero & size),
-    );
-    final teal = Path()
-      ..moveTo(w * .55, h)
-      ..cubicTo(w * .73, h - 43, w * .87, h - 61, w, h - 67)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(teal, Paint()..color = AppPalette.cyan);
-    final navy = Path()
-      ..moveTo(w * .56, h)
-      ..cubicTo(w * .72, h - 40, w * .90, h - 51, w, h - 39)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(navy, Paint()..color = AppPalette.navy);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
