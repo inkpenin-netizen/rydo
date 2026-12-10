@@ -1,0 +1,15 @@
+# Pickus administration UI
+
+Next.js App Router, strict TypeScript, Tailwind, React Hook Form, TanStack Query/Table and Lucide. Uses the Pickus white/cyan/mint/deep-blue palette and responsive navigation.
+
+1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL` to your API origin (default `http://localhost:4100`). This is a public URL, never a secret.
+2. Run `npm ci` and `npm run dev`.
+3. Visit `http://localhost:3000/login` and use the Super Admin created by the backend bootstrap command.
+
+For a build, set the API URL **before** `npm run build`, then run `npm start`. Browser API requests use HTTP-only cookies and include credentials. Dashboard and API must share a site because cookies use SameSite=Strict; production requires HTTPS. Server authorization is authoritative; hiding links is only UI behavior.
+
+Available routes: login, administration overview, admin management, roles, audit, account/password/session management, notification list, creation/preview and campaign details/actions. Operational modules are intentionally absent until they have real backend workflows. The dashboard exposes actual administration counts, not fabricated delivery statistics.
+
+Notification drafts can be prepared while Firebase/storage are pending. Uploads, sending and scheduling report configuration failures. The preview is illustrative: notification appearance and actions vary by device. Manual campaign imagery must not contain sensitive medical or identity data.
+
+Build and type checking have been exercised. Browser tests live in `../../backend/tests/e2e`; see the backend README. Docker recipes have not been executed locally. Source fonts fall back to Arial when Inter is not installed; self-hosting the brand font remains pending.

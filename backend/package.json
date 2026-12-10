@@ -1,0 +1,56 @@
+{
+  "name": "pickus-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "bootstrap": "tsx src/bootstrap.ts",
+    "worker": "tsx src/notifications/worker.ts",
+    "provision-mobile": "tsx src/provision-mobile.ts",
+    "format": "prettier --write src tests prisma.config.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:demo": "playwright test --config playwright.demo.config.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.2",
+    "bullmq": "^6.7.13",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.1",
+    "firebase-admin": "^14.6.0",
+    "helmet": "^8.1.0",
+    "ioredis": "^6.1.1",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/cookie-parser": "^1.4.9",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.5",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^22.19.0",
+    "@types/pg": "^8.23.1",
+    "prettier": "^3.10.2",
+    "prisma": "^7.10.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}

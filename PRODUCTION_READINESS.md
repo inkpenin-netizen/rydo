@@ -1,5 +1,11 @@
 # Captain app readiness review
 
+## Pickus administration work
+
+The local admin can now run an isolated, populated demo of the broader operational modules. See [demo admin guide](DEMO_ADMIN.md). Demo records and simulated actions do not resolve real integration or production launch blockers.
+
+A separate PostgreSQL-backed admin foundation and notification campaign implementation now exists in `backend` and `admin/admin-frontend`. This does not replace the Captain JSON API or resolve its launch blockers. Firebase, image storage and mobile integration remain pending. See [implementation status](IMPLEMENTATION_REPORT.md) and [implementation plan](IMPLEMENTATION_PLAN.md) for verified functionality and remaining scope.
+
 The Captain app is a working UI prototype with a local Express API. It is **not ready for production deployment**. The API deliberately refuses to start with `NODE_ENV=production` until the service integrations and data protections below exist.
 
 ## Verified locally

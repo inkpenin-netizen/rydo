@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.env
+.test-postgres/
+test-results/
+playwright-report/
