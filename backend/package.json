@@ -11,6 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "bootstrap": "tsx src/bootstrap.ts",
+    "reset-admin-password": "tsx src/reset-admin-password.ts",
     "worker": "tsx src/notifications/worker.ts",
     "provision-mobile": "tsx src/provision-mobile.ts",
     "format": "prettier --write src tests prisma.config.ts",
