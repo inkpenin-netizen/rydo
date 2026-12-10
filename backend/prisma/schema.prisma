@@ -113,6 +113,9 @@ model NotificationMedia {
   campaigns NotificationCampaign[]
 }
 model NotificationCampaign {
+  @@index([repeatDaily, nextRepeatAt], map: "NotificationCampaign_repeat_due_idx")
+  repeatDaily Boolean @default(false)
+  nextRepeatAt DateTime?
   id String @id @default(uuid())
   name String
   title String

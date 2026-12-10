@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'captain_locale.dart';
@@ -28,6 +31,63 @@ class ModuleScreen extends StatefulWidget {
 }
 
 class _ModuleScreenState extends State<ModuleScreen> {
+  Uint8List? proofPhoto;
+  bool capturingPhoto = false;
+  Future<void> captureProofPhoto() async {
+    if (capturingPhoto) return;
+    setState(() => capturingPhoto = true);
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1024,
+        maxHeight: 1024,
+        imageQuality: 60,
+      );
+      if (photo == null) return;
+      final bytes = await photo.readAsBytes();
+      if (bytes.length > 350000) {
+        if (mounted) message('Photo too large. Please retake it.');
+        return;
+      }
+      if (mounted) setState(() => proofPhoto = bytes);
+    } catch (_) {
+      if (mounted) message('Allow camera permission and try again.');
+    } finally {
+      if (mounted) setState(() => capturingPhoto = false);
+    }
+  }
+
+  Future<void> confirmWithPhoto(
+    String action,
+    String next,
+    Map<String, dynamic> data,
+  ) async {
+    if (proofPhoto == null || capturingPhoto) {
+      message('Take a product photo before confirming.');
+      return;
+    }
+    await advance(action, next, {
+      ...data,
+      'photo': 'data:image/jpeg;base64,${base64Encode(proofPhoto!)}',
+    });
+  }
+
+  Widget photoCapture() => _card(
+    Column(
+      children: [
+        if (proofPhoto != null)
+          Image.memory(proofPhoto!, height: 180, fit: BoxFit.contain),
+        _outline(
+          capturingPhoto
+              ? 'Opening camera...'
+              : proofPhoto == null
+              ? 'Take product photo (required)'
+              : 'Retake product photo',
+          captureProofPhoto,
+        ),
+      ],
+    ),
+  );
   bool online = false;
   bool checked = false;
   String selected = '';
@@ -779,15 +839,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
         Icons.verified_outlined,
         onTap: () => setState(() => checked = !checked),
       ),
-      _tile(
-        'Package photo',
-        'Required',
-        Icons.camera_alt_outlined,
-        onTap: () => message('Camera integration coming soon'),
-      ),
+      photoCapture(),
       _button(
         'Confirm Pickup',
-        () => advance('picked_up', 'delivery_navigation', {
+        () => confirmWithPhoto('picked_up', 'delivery_navigation', {
           'sealIntact': checked,
         }),
       ),
@@ -824,9 +879,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
           ),
         ),
       ),
+      photoCapture(),
       _button(
         'Complete Delivery',
-        () => advance('delivered', 'delivery_success', {'proofType': 'otp'}),
+        () => confirmWithPhoto('delivered', 'delivery_success', {
+          'proofType': 'otp',
+        }),
       ),
       _outline('Unable to Deliver', () => go('failed_delivery')),
     ],

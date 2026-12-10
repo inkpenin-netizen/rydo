@@ -1,14 +1,31 @@
 import { database } from "./db.js";
 import { config } from "./config.js";
 import { createApp } from "./app.js";
+import { checkConnections } from "./connections.js";
+import { errorCode, logEvent } from "./logger.js";
 const db = database();
-await db.$connect();
+logEvent("info", "api.starting", { environment: config.NODE_ENV, demoMode: config.DEMO_MODE === "true" });
+try {
+  await db.$connect();
+  await checkConnections(db);
+} catch {
+  await db.$disconnect();
+  process.exit(1);
+}
 const server = createApp(db, config).listen(config.PORT, () =>
-  console.log(`Pickus API listening on ${config.PORT}`),
+  logEvent("info", "api.listening", { port: config.PORT, adminOrigin: config.ADMIN_ORIGIN }),
 );
+server.on("error", (error) => {
+  logEvent("error", "api.listen_failed", { code: errorCode(error) });
+  void db.$disconnect().finally(() => process.exit(1));
+});
 for (const signal of ["SIGTERM", "SIGINT"])
   process.on(signal, () => {
+    logEvent("info", "api.stopping", { signal });
     server.close(() => {
-      void db.$disconnect().then(() => process.exit(0));
+      void db.$disconnect().then(() => {
+        logEvent("info", "database.disconnected");
+        process.exit(0);
+      });
     });
   });

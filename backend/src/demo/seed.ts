@@ -656,7 +656,7 @@ export function seedWorkspace(now = new Date()): Workspace {
   [
     "API service",
     "PostgreSQL",
-    "Redis queue",
+    "PostgreSQL notification worker",
     "Notification worker",
     "Order synchronization",
     "Storage",

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "596401863968",
+    "project_id": "pickus-e9a85",
+    "storage_bucket": "pickus-e9a85.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:596401863968:android:bfcc6080fe58043aafab45",
+        "android_client_info": {
+          "package_name": "app.pickus.pickus"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBeeo3NGiYzhjgTsj_pNZ7mtXkn8jUpFZM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

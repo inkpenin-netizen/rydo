@@ -4,7 +4,7 @@ This is an **incomplete administration foundation**, separate from `server/capta
 
 ## Local setup
 
-Requires Node 22.12+, PostgreSQL and (for notification delivery) Redis. The root `docker-compose.yml` supplies development PostgreSQL and Redis; set `POSTGRES_PASSWORD` before running `docker compose up -d`. Docker was not available in the implementation environment, so the container recipes are unverified.
+Requires Node 22.12+, PostgreSQL. The root `docker-compose.yml` supplies development PostgreSQL; set `POSTGRES_PASSWORD` before running `docker compose up -d`. Docker was not available in the implementation environment, so the container recipes are unverified.
 
 1. Copy `.env.example` to `.env`, configure `DATABASE_URL`, a cryptographically random `JWT_SECRET`, and `ADMIN_ORIGIN`.
 2. Run `npm ci`, `npm run db:generate`, `npm run db:migrate`, then `npm run build`.
@@ -18,12 +18,12 @@ No credentials or development users are seeded automatically. Only a Super Admin
 
 ## Firebase and notification delivery
 
-Firebase and image storage are disabled by default, as requested. Draft preparation, approval, cancellation, audience preview and history use PostgreSQL without Firebase. Sending and scheduling return 503 until Firebase and Redis are configured. Empty audiences cannot be sent. Actual provider delivery has not been verified.
+Firebase and image storage are disabled by default, as requested. Draft preparation, approval, cancellation, audience preview and history use PostgreSQL without Firebase. Sending and scheduling return 503 until Firebase is configured. Empty audiences cannot be sent. Actual provider delivery has not been verified.
 
 - Set `FIREBASE_PROJECT_ID`, `FIREBASE_ENABLED=true`, `REDIS_URL` and application-default credentials. Prefer workload identity; for local development point `GOOGLE_APPLICATION_CREDENTIALS` at a private service-account file outside the repository.
 - For campaign images set `FIREBASE_STORAGE_BUCKET` and grant the backend least-privilege object write/read/delete access. Use a bucket dedicated to non-sensitive campaign art. Never upload KYC files to it. Uploaded images are decoded, metadata stripped, center-cropped to 1200×600 and JPEG-compressed under 1 MB. Random download-token URLs make these images device-accessible; these are not private document URLs. Storage access remains unverified until credentials exist.
 - Set `NOTIFICATION_ALLOWED_HOSTS` to exact approved HTTPS hostnames for external actions. No arbitrary schemes, user-info URLs or custom ports are allowed.
-- Start `npm run worker` after configuration. For a built deployment use `node dist/notifications/worker.js`. PostgreSQL schedules are the source of truth; a 15-second poll enqueues due campaigns in BullMQ. Redis must use persistence and `noeviction`.
+- Start `npm run worker` after configuration. For a built deployment use `node dist/notifications/worker.js`. PostgreSQL schedules are the source of truth; a 15-second poll processes due campaigns directly. A dedicated PostgreSQL session holds advisory lock 601282 for the worker lifetime; only one worker runs at a time. Use a direct or session-pooler database connection, not transaction pooling. Explicit transient rejections retry up to three times per worker run with backoff; interrupted submissions remain UNKNOWN and are not automatically resent.
 - Provision explicit Firebase identities using deployment-only `npm run provision-mobile`, with `MOBILE_FIREBASE_UID`, `MOBILE_APPLICATION` (`CAPTAIN` or `MEDICAL`), `MOBILE_EXTERNAL_ID`, and optional `MOBILE_CITY`/`MOBILE_ZONE`. The command checks that the Firebase user exists. It does not silently match legacy identities. Promotional opt-in defaults to false.
 - The mobile client must authenticate with Firebase, register/refresh/unregister its FCM token, set consent, retrieve its inbox and report OPEN/CLICK events. Those client changes and legacy identity migration are **not implemented yet**.
 - Every manual campaign currently requires approval by a different admin, and sending requires both send/schedule and bulk permissions. The approval workflow is stricter than the optional approval requested. There is no approval bypass for the sole initial Super Admin; create a second authorized reviewer.
@@ -50,10 +50,10 @@ Browser tests use an installed Chrome channel. Database notification tests use a
 
 ## Deployment and operations
 
-The Dockerfile builds a non-root API image. Run migrations as a separate deployment job before starting API/worker replicas. Run bootstrap as a controlled one-time job. Build and host the frontend separately behind HTTPS using a same-site API domain, configure exact CORS origin, and inject runtime secrets through your platform. Do not expose Redis or PostgreSQL publicly.
+The Dockerfile builds a non-root API image. Run migrations as a separate deployment job before starting API/worker replicas. Run bootstrap as a controlled one-time job. Build and host the frontend separately behind HTTPS using a same-site API domain, configure exact CORS origin, and inject runtime secrets through your platform. Do not expose PostgreSQL publicly.
 
 Back up PostgreSQL using `pg_dump` and test restoration into an isolated database using `pg_restore` before release. Enable managed database encryption, retention policies, alerting and restricted database roles. Audit triggers reject UPDATE/DELETE, but database owners can bypass triggers; application roles must not own audit tables in production.
 
 Dependency audits currently report zero vulnerabilities in both new projects. Compatible `effect` and `ws` overrides address advisories in transitive dependencies; retain and review these overrides when upgrading.
 
-**Release is blocked:** optional MFA and recovery, distributed IP rate limiting, zone/resource-scoped permissions, forced password change, full security review, cloud image testing, queue recovery tests against Redis, real-device FCM/APNs tests, mobile inbox/deep links, and the operational modules listed in the implementation report. Current HTTP errors intentionally mask internal database and provider details.
+**Release is blocked:** optional MFA and recovery, distributed IP rate limiting, zone/resource-scoped permissions, forced password change, full security review, cloud image testing, worker crash/restart recovery tests, real-device FCM/APNs tests, mobile inbox/deep links, and the operational modules listed in the implementation report. Current HTTP errors intentionally mask internal database and provider details.
