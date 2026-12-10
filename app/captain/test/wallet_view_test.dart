@@ -1,0 +1,122 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import '../lib/src/core/captain_api.dart';
+import '../lib/src/features/wallet/wallet_view.dart';
+
+void main() {
+  Widget wallet() => const MaterialApp(home: WalletView(bottomClearance: 104));
+
+  http.Response json(Object body, [int status = 200]) =>
+      http.Response(jsonEncode(body), status);
+
+  testWidgets(
+    'wallet history opens the latest month and shows details at 320 dp',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final calls = <String>[];
+      await http.runWithClient(
+        () async {
+          await tester.pumpWidget(wallet());
+          await tester.pumpAndSettle();
+          expect(find.text('Wallet & Payout'), findsOneWidget);
+          expect(find.text('₹1,250.00'), findsOneWidget);
+          expect(
+            find.text('Bank payouts are currently unavailable'),
+            findsOneWidget,
+          );
+          expect(find.text('December 2026'), findsOneWidget);
+          expect(find.textContaining('+ ₹1,000.00'), findsOneWidget);
+          expect(find.text('ORD-WALLET'), findsOneWidget);
+          expect(calls, [
+            '/api/v1/wallet',
+            '/api/v1/wallet/transactions?month=2026-12',
+          ]);
+          await tester.tap(find.byTooltip('Filter transactions'));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.widgetWithText(PopupMenuItem<bool>, 'Delivery Earnings'),
+          );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('ORD-WALLET'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('ORD-WALLET'));
+          await tester.pumpAndSettle();
+          expect(find.text('Transaction Details'), findsOneWidget);
+          expect(find.text('Copy Transaction ID'), findsOneWidget);
+          expect(find.text('Contact Support'), findsOneWidget);
+          Navigator.of(tester.element(find.text('Transaction Details'))).pop();
+          await tester.pumpAndSettle();
+          final loadMore = find.text('Load more transactions');
+          await tester.ensureVisible(loadMore);
+          await tester.tap(loadMore);
+          await tester.pumpAndSettle();
+          expect(find.text('ORD-PREVIOUS'), findsOneWidget);
+          expect(find.textContaining('+ ₹1,000.00'), findsOneWidget);
+          expect(calls.last, contains('after=ORD-WALLET'));
+          expect(tester.takeException(), isNull);
+        },
+        () => MockClient((request) async {
+          calls.add(
+            request.url.path +
+                (request.url.hasQuery ? '?${request.url.query}' : ''),
+          );
+          if (request.url.path.endsWith('/transactions')) {
+            final older = request.url.queryParameters.containsKey('after');
+            final id = older ? 'ORD-PREVIOUS' : 'ORD-WALLET';
+            return json({
+              'items': [
+                {
+                  'id': id,
+                  'orderId': id,
+                  'type': 'delivery_earnings',
+                  'amountPaise': 25000,
+                  'postedAt': '2026-12-07T09:45:00.000Z',
+                },
+              ],
+              'nextCursor': older ? null : id,
+            });
+          }
+          return json({
+            'balancePaise': 125000,
+            'totalEarnedPaise': 125000,
+            'months': [
+              {'month': '2026-12', 'earnedPaise': 100000, 'count': 4},
+              {'month': '2026-11', 'earnedPaise': 25000, 'count': 2},
+            ],
+          });
+        }),
+      );
+    },
+    skip: !CaptainApi.instance.enabled,
+  );
+
+  testWidgets('wallet retries a server error and shows a real zero balance', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await http.runWithClient(
+      () async {
+        await tester.pumpWidget(wallet());
+        await tester.pumpAndSettle();
+        expect(find.text('Server is unavailable'), findsOneWidget);
+        await tester.tap(find.text('Try Again'));
+        await tester.pumpAndSettle();
+        expect(find.text('₹0.00'), findsOneWidget);
+        expect(find.text('No Transactions Yet'), findsOneWidget);
+        expect(attempts, 2);
+      },
+      () => MockClient((_) async {
+        attempts++;
+        return attempts == 1
+            ? json({'error': 'Unavailable'}, 503)
+            : json({'balancePaise': 0, 'totalEarnedPaise': 0, 'months': []});
+      }),
+    );
+  }, skip: !CaptainApi.instance.enabled);
+}

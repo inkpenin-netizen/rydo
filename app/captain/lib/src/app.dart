@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/captain_locale.dart';
+import 'core/captain_tabs.dart';
 import 'features/login/language_screen.dart';
 import 'core/app_palette.dart';
 import 'core/widgets/welcome_layout.dart';
@@ -25,9 +26,7 @@ import 'features/earnings/earnings_screen.dart';
 import 'features/wallet/wallet_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/notifications/notifications_screen.dart';
-import 'features/support/support_screen.dart';
 import 'features/safety/safety_screen.dart';
-import 'features/profile/profile_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/settings/legal_info_screen.dart';
 import 'features/errors/error_screen.dart';
@@ -117,9 +116,9 @@ class _CaptainAppState extends State<CaptainApp> {
           '/wallet': (_) => const WalletScreen(),
           '/history': (_) => const HistoryScreen(),
           '/notifications': (_) => const NotificationsScreen(),
-          '/support': (_) => const SupportScreen(),
+          '/support': (_) => const CaptainTabs(initialTab: CaptainTab.support),
           '/safety': (_) => const SafetyScreen(),
-          '/profile': (_) => const ProfileScreen(),
+          '/profile': (_) => const CaptainTabs(initialTab: CaptainTab.profile),
           '/settings': (_) => const SettingsScreen(),
           '/privacy': (_) => const LegalInfoScreen(disclaimer: false),
           '/disclaimer': (_) => const LegalInfoScreen(disclaimer: true),

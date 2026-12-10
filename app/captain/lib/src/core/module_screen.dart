@@ -42,10 +42,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
   Map<String, dynamic>? availableOrder;
   Map<String, dynamic>? activeOrder;
   Map<String, dynamic>? earningsData;
-  Map<String, dynamic>? walletData;
   List<Map<String, dynamic>> historyOrders = [];
   bool orderLoaded = false;
   Timer? orderTimer;
+  Timer? notificationTimer;
+  int _unreadNotifications = 0;
+  bool _checkingNotifications = false;
   Timer? alertTimer;
   String? alertedOrderId;
   String? declinedOrderId;
@@ -98,6 +100,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
       if (api.enabled) {
         refreshDashboard();
         refreshOrder();
+        _refreshUnreadNotifications();
+        notificationTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+          if (WidgetsBinding.instance.lifecycleState ==
+                  AppLifecycleState.resumed &&
+              ModalRoute.of(context)?.isCurrent == true) {
+            _refreshUnreadNotifications();
+          }
+        });
         orderTimer = Timer.periodic(const Duration(seconds: 2), (_) {
           setState(() {});
           if (ModalRoute.of(context)?.isCurrent == true) refreshOrder();
@@ -145,12 +155,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
         if (mounted) setState(() => earningsData = data);
       });
     }
-    if (api.enabled && widget.id == 'wallet') {
-      runApi(() async {
-        final data = await api.wallet();
-        if (mounted) setState(() => walletData = data);
-      });
-    }
     if (api.enabled && widget.id == 'history') {
       runApi(() async {
         final orders = await api.orderHistory();
@@ -170,6 +174,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   @override
   void dispose() {
     orderTimer?.cancel();
+    notificationTimer?.cancel();
     alertTimer?.cancel();
     phone.dispose();
     otp.dispose();
@@ -181,8 +186,27 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   Future<void> go(String id) async {
     await Navigator.of(context).pushNamed('/$id');
+    if (mounted && widget.id == 'dashboard' && id == 'notifications') {
+      await _refreshUnreadNotifications();
+    }
     if (mounted && widget.id == 'dashboard') await refreshDashboard();
     if (mounted && widget.id == 'order_details') await refreshTask();
+  }
+
+  Future<void> _refreshUnreadNotifications() async {
+    if (_checkingNotifications || !api.enabled || api.token == null) return;
+    _checkingNotifications = true;
+    try {
+      final count = await api.notificationUnreadCount();
+      if (mounted && count != _unreadNotifications) {
+        setState(() => _unreadNotifications = count);
+      }
+    } catch (_) {
+      if (mounted && api.token == null)
+        setState(() => _unreadNotifications = 0);
+    } finally {
+      _checkingNotifications = false;
+    }
   }
 
   Future<void> refreshTask() async {
@@ -450,6 +474,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     }
     if (widget.id == 'dashboard') {
       return HomeDashboardView(
+        unreadNotifications: _unreadNotifications,
         bottomClearance: widget.bottomClearance,
         online: online,
         demo: !api.enabled,
@@ -894,21 +919,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
           ),
       _button('Wallet & Payout', () => go('wallet')),
     ],
-    'wallet' => [
-      _hero(
-        Icons.account_balance_wallet_outlined,
-        'Wallet',
-        'Delivery balance',
-      ),
-      _summary(
-        'Available balance',
-        '₹${walletData?['balance'] ?? (api.enabled ? 0 : 5240)}',
-        'Currency',
-        'INR',
-        'Earned',
-      ),
-      _button('Withdraw', () => message('Payouts are not available yet')),
-    ],
     'history' => [
       _hero(Icons.history, 'Order History', 'Your orders'),
       if (api.enabled && historyOrders.isEmpty)
@@ -930,33 +940,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
           'Today · ₹72',
           Icons.check_circle_outline,
         ),
-    ],
-    'notifications' => [
-      _hero(Icons.notifications_none, 'Notifications', 'Recent updates'),
-      _tile(
-        'New Order Assigned',
-        '#ORD-98214 · Just now',
-        Icons.new_releases_outlined,
-        onTap: () => go('order_request'),
-      ),
-      _tile(
-        'KYC Approved',
-        'Your account is now active',
-        Icons.verified_outlined,
-        onTap: () => go('kyc'),
-      ),
-      _tile(
-        'Document Expiry',
-        'Insurance expires in 10 days',
-        Icons.warning_amber_outlined,
-        onTap: () => go('vehicle'),
-      ),
-      _tile(
-        'Payout Credited',
-        '₹1,800 credited to your bank',
-        Icons.account_balance_outlined,
-        onTap: () => go('wallet'),
-      ),
     ],
     'support' => [
       _hero(Icons.support_agent, 'Help & Support', 'How can we help?'),

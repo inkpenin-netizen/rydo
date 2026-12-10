@@ -120,6 +120,43 @@ class CaptainApi {
   Future<Map<String, dynamic>?> wallet() async =>
       (await request('GET', '/wallet')) as Map<String, dynamic>?;
 
+  Future<List<dynamic>> notifications() async =>
+      (await request('GET', '/notifications')) as List<dynamic>? ?? [];
+
+  Future<int> notificationUnreadCount() async {
+    final summary = await request('GET', '/notifications?summary=1');
+    return summary is Map ? summary['unreadCount'] as int? ?? 0 : 0;
+  }
+
+  Future<List<dynamic>> markNotificationsRead({String? id}) async {
+    final action = id == null ? 'read-all' : '${Uri.encodeComponent(id)}/read';
+    final result =
+        await request('PATCH', '/notifications/$action')
+            as Map<String, dynamic>;
+    return result['notifications'] as List<dynamic>;
+  }
+
+  Future<Map<String, dynamic>> notificationOrder(String id) async =>
+      await request('GET', '/orders/${Uri.encodeComponent(id)}')
+          as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> notificationTransaction(String id) async {
+    final query = Uri(queryParameters: {'id': id}).query;
+    return await request('GET', '/wallet/transactions?$query')
+        as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> walletTransactions(
+    String month, {
+    String? after,
+  }) async {
+    final query = Uri(
+      queryParameters: {'month': month, if (after != null) 'after': after},
+    ).query;
+    return await request('GET', '/wallet/transactions?$query')
+        as Map<String, dynamic>;
+  }
+
   Future<Map<String, dynamic>?> profile() async =>
       (await request('GET', '/captain/me')) as Map<String, dynamic>?;
 
@@ -146,11 +183,21 @@ class CaptainApi {
   Future<List<dynamic>> supportTickets() async =>
       (await request('GET', '/support/tickets')) as List<dynamic>? ?? [];
 
-  Future<void> createSupportTicket(String subject, String message) async =>
-      request('POST', '/support/tickets', {
-        'subject': subject,
-        'message': message,
-      });
+  Future<Map<String, dynamic>> createSupportTicket(
+    String subject,
+    String message, {
+    String? category,
+    String? orderId,
+    String? requestId,
+  }) async =>
+      await request('POST', '/support/tickets', {
+            'subject': subject,
+            'message': message,
+            if (category != null) 'category': category,
+            if (orderId != null) 'orderId': orderId,
+            if (requestId != null) 'requestId': requestId,
+          })
+          as Map<String, dynamic>;
 
   Future<List<dynamic>> orderHistory() async =>
       (await request('GET', '/orders')) as List<dynamic>? ?? [];

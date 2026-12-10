@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
+import { BrandLogo } from "./brand-logo";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -332,13 +333,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className={`shell ${collapsed ? "sidebar-collapsed" : ""}`}>
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="row between brand-row">
-          <Link className="brand" href="/">
-            <span className="brand-mark">
-              <ShieldCheck size={23} />
-            </span>
-            <span className="brand-word">
-              pickus<span style={{ color: "#02A8C3" }}>.</span>
-            </span>
+          <Link href="/" aria-label="Pickus home">
+            <BrandLogo />
           </Link>
           <button
             aria-label="Close menu"

@@ -6,13 +6,19 @@ class MedicalHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Medical')),
-    body: const Center(
+    body: Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.medical_services, size: 64),
-          SizedBox(height: 16),
-          Text('Welcome to Medical'),
+          Image.asset(
+            'assets/images/pickus_logo.png',
+            width: 172,
+            height: 64,
+            fit: BoxFit.contain,
+            semanticLabel: 'Pickus',
+          ),
+          const SizedBox(height: 16),
+          const Text('Welcome to Medical'),
         ],
       ),
     ),

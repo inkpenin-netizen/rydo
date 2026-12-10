@@ -62,6 +62,8 @@ flutter:
     - assets/images/medical_shop.png
     - assets/images/delivery_navigation.png
     - assets/images/captain_earnings.png
+    - assets/images/pickus_logo.png
+    - assets/images/support_captain.webp
     - assets/images/errors/
     - assets/images/onboarding/
     - assets/images/login/

@@ -151,7 +151,7 @@ void main() {
 
       await tester.tap(wallet);
       await tester.pumpAndSettle();
-      expect(find.text('Available balance'), findsOneWidget);
+      expect(find.text('Wallet Balance'), findsOneWidget);
       expectSelected(CaptainTab.wallet);
       await tester.pump(const Duration(seconds: 3));
       expect(home, findsOneWidget);
@@ -175,7 +175,7 @@ void main() {
       expect(find.text('My Profile'), findsOneWidget);
       expectSelected(CaptainTab.profile);
       await tester.scrollUntilVisible(
-        find.text('Settings & account'),
+        find.text('Settings & Account'),
         150,
         scrollable: find
             .descendant(
@@ -184,7 +184,7 @@ void main() {
             )
             .first,
       );
-      await tester.tap(find.text('Settings & account'));
+      await tester.tap(find.text('Settings & Account'));
       await tester.pumpAndSettle();
       expect(tab(CaptainTab.profile), findsNothing);
       await tester.binding.handlePopRoute();
@@ -271,14 +271,14 @@ void main() {
         await tester.tap(report);
         await tester.pumpAndSettle();
         expect(find.text('Order ORD-98214'), findsOneWidget);
-        await tester.tap(find.text('Submit'));
+        await tester.tap(find.text('Submit Ticket'));
         await tester.pumpAndSettle();
-        expect(find.text('Choose an issue.'), findsOneWidget);
+        expect(find.text('This field is required'), findsOneWidget);
         await tester.tap(find.text('Issue'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Pickup location closed').last);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Submit'));
+        await tester.tap(find.text('Submit Ticket'));
         await tester.pumpAndSettle();
         expect(
           find.text('Sign in to create a support ticket.'),

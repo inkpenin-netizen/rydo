@@ -165,21 +165,20 @@ h2 {
   flex-direction: column;
   z-index: 30;
 }
-.brand {
-  font-size: 29px;
-  font-weight: 850;
-  letter-spacing: -1.5px;
-  color: var(--blue);
-  display: flex;
-  align-items: center;
-  gap: 9px;
+.brand-logo {
+  display: block;
+  width: 144px;
+  max-width: 100%;
+  height: auto;
 }
-.brand-mark {
-  background: var(--cyan);
-  color: white;
-  border-radius: 11px;
-  padding: 7px;
-  display: inline-flex;
+.login-art-brand {
+  align-self: flex-start;
+  background: white;
+  border-radius: 12px;
+  padding: 6px 12px;
+}
+.login-form-brand {
+  margin-bottom: 40px;
 }
 .sidebar nav {
   margin-top: 40px;

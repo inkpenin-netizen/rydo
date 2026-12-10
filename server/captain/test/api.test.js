@@ -38,6 +38,9 @@ async function call(method, route, body, token) {
 test('health and auth guard', async () => {
   assert.equal((await call('GET', '/health')).status, 200);
   assert.equal((await call('GET', '/api/v1/captain/me')).status, 401);
+  assert.equal((await call('GET', '/api/v1/notifications')).status, 401);
+  assert.equal((await call('PATCH', '/api/v1/notifications/read-all')).status, 401);
+  assert.equal((await call('GET', '/api/v1/wallet/transactions?month=2026-12')).status, 401);
 });
 
 test('Flutter web preflight accepts changing local development ports', async () => {
@@ -81,6 +84,30 @@ test('captain onboarding and delivery lifecycle', async () => {
   assert.equal((await call('POST', route + 'at_delivery', {}, token)).status, 200);
   assert.equal((await call('POST', route + 'delivered', { proofType: 'otp' }, token)).status, 200);
   assert.equal((await call('GET', '/api/v1/earnings', undefined, token)).data.total, 72);
+  const wallet = (await call('GET', '/api/v1/wallet', undefined, token)).data;
+  assert.equal(wallet.balance, 72);
+  assert.equal(wallet.totalEarnedPaise, 7200);
+  assert.equal(wallet.withdrawablePaise, 0);
+  assert.equal(wallet.payoutAvailable, false);
+  const history = await call('GET', `/api/v1/wallet/transactions?month=${wallet.months[0].month}`, undefined, token);
+  assert.equal(history.status, 200);
+  assert.equal(history.data.items[0].orderId, 'ORD-98214');
+  assert.equal(history.data.items[0].amountPaise, 7200);
+  assert.equal((await call('GET', '/api/v1/wallet/transactions?id=ORD-98214', undefined, token)).data.amountPaise, 7200);
+  const supportBody = {
+    subject: 'Delivery question', message: 'Please check my delivery',
+    category: 'orders', orderId: 'ORD-98214', requestId: 'a'.repeat(32),
+  };
+  const submissions = await Promise.all([
+    call('POST', '/api/v1/support/tickets', supportBody, token),
+    call('POST', '/api/v1/support/tickets', supportBody, token),
+  ]);
+  assert.deepEqual(submissions.map(({ status }) => status).sort(), [200, 201]);
+  assert.equal(submissions[0].data.id, submissions[1].data.id);
+  assert.equal(submissions[0].data.orderId, 'ORD-98214');
+  assert.equal(submissions[0].data.requestId, undefined);
+  assert.equal((await call('POST', '/api/v1/support/tickets', { ...supportBody, message: 'Changed' }, token)).status, 409);
+  assert.equal((await call('GET', '/api/v1/support/tickets', undefined, token)).data.length, 1);
   assert.equal((await call('GET', '/api/v1/dashboard', undefined, token)).data.deliveries, 1);
   assert.equal((await call('POST', '/api/v1/auth/logout', {}, token)).status, 200);
   assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).status, 401);
@@ -91,8 +118,15 @@ test('validation and captain data isolation', async () => {
   const login = await call('POST', '/api/v1/auth/otp/verify', { phone: '9876543211', code: otp.data.devOtp });
   const token = login.data.token;
   assert.equal((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).status, 404);
+  assert.equal((await call('GET', '/api/v1/wallet/transactions?id=ORD-98214', undefined, token)).status, 404);
   assert.equal((await call('GET', '/api/v1/earnings', undefined, token)).data.total, 0);
   assert.equal((await call('GET', '/api/v1/wallet', undefined, token)).data.balance, 0);
+  assert.equal((await call('GET', '/api/v1/support/tickets', undefined, token)).data.length, 0);
+  const misplaced = { subject: 'Missing order', message: 'Please check', orderId: 'ORD-98214', category: 'orders' };
+  assert.equal((await call('POST', '/api/v1/support/tickets', misplaced, token)).status, 404);
+  assert.equal((await call('POST', '/api/v1/support/tickets', { ...misplaced, category: 'invalid' }, token)).status, 400);
+  assert.equal((await call('POST', '/api/v1/support/tickets', { subject: 'Question', message: '   ' }, token)).status, 400);
+  assert.deepEqual((await call('GET', '/api/v1/wallet/transactions?month=2026-12', undefined, token)).data.items, []);
   assert.equal((await call('PATCH', '/api/v1/captain/me', { name: 'Safe Name', email: '' }, token)).status, 400);
   assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).data.name, '');
   assert.equal((await call('PATCH', '/api/v1/captain/settings', { language: 'Hindi', notifications: 'yes' }, token)).status, 400);
@@ -105,12 +139,48 @@ test('validation and captain data isolation', async () => {
   assert.equal((await call('POST', '/api/v1/safety/incidents', { description: 'Road closure' }, token)).status, 201);
   assert.equal((await call('PATCH', '/api/v1/captain/me', { photoData: 'data:image/png;base64,AAAA' }, token)).status, 400);
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9KfS8AAAAASUVORK5CYII=';
-  assert.equal((await call('PATCH', '/api/v1/captain/me', { photoData: png, name: 'Safe Name' }, token)).status, 200);
+  const profileUpdate = await call('PATCH', '/api/v1/captain/me', {
+    photoData: png, name: 'Safe Name', city: 'Pune', phone: '0000000000', kyc: { status: 'verified' },
+  }, token);
+  assert.equal(profileUpdate.status, 200);
+  assert.equal(profileUpdate.data.city, 'Pune');
+  assert.equal(profileUpdate.data.phone, '9876543211');
+  assert.notEqual(profileUpdate.data.kyc.status, 'verified');
   assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).data.photoData, png);
+  assert.equal((await call('PATCH', '/api/v1/captain/me', { photoData: null }, token)).data.photoData, null);
+  assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).data.photoData, null);
   assert.equal((await call('DELETE', '/api/v1/captain/me', undefined, token)).status, 200);
   assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).status, 401);
   assert.equal(testStore.data.captains.some((entry) => entry.phone === '9876543211'), false);
   assert.equal(testStore.data.tickets.some((entry) => entry.id === ticket.data.id), false);
+});
+
+test('notification reads persist, are idempotent, and only affect the signed-in captain', async () => {
+  const otp = await call('POST', '/api/v1/auth/otp/request', { phone: '9876543279' });
+  const login = await call('POST', '/api/v1/auth/otp/verify', { phone: '9876543279', code: otp.data.devOtp });
+  const token = login.data.token;
+  const { id: captainId } = (await call('GET', '/api/v1/captain/me', undefined, token)).data;
+  const route = '/api/v1/notifications';
+  testStore.update((data) => {
+    data.notifications.push(
+      { id: 'notice-a', captainId, title: 'First update', category: 'orders' },
+      { id: 'notice-b', captainId, title: 'Second update', category: 'general' },
+      { id: 'notice-legacy', captainId, title: 'Earlier update', isRead: true },
+      { id: 'notice-other', captainId: 'another-captain', title: 'Private update' },
+    );
+  });
+  assert.equal((await call('GET', route, undefined, token)).data.length, 3);
+  assert.equal((await call('GET', route + '?summary=1', undefined, token)).data.unreadCount, 2);
+  assert.equal((await call('PATCH', route + '/notice-other/read', undefined, token)).status, 404);
+  const first = await call('PATCH', route + '/notice-a/read', undefined, token);
+  assert.equal(first.data.unreadCount, 1);
+  const repeated = await call('PATCH', route + '/notice-a/read', undefined, token);
+  assert.equal(first.data.notifications[0].readAt, repeated.data.notifications[0].readAt);
+  assert.equal((await call('PATCH', route + '/read-all', undefined, token)).data.unreadCount, 0);
+  const stored = new Store(path.join(directory, 'data.json')).data.notifications;
+  assert.equal(stored.find((item) => item.id === 'notice-b').read, true);
+  assert.equal(stored.find((item) => item.id === 'notice-other').readAt, undefined);
+  assert.equal(stored.find((item) => item.id === 'notice-legacy').readAt, undefined);
 });
 
 test('simultaneous acceptance assigns an order to exactly one captain', async () => {

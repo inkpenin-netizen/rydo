@@ -191,8 +191,8 @@ void main() {
     final navigator = Navigator.of(tester.element(find.byType(Scaffold).first));
     navigator.pushNamed('/profile');
     await tester.pumpAndSettle();
-    expect(find.text('Full name'), findsOneWidget);
-    expect(find.text('Change photo'), findsOneWidget);
+    expect(find.text('Sign in to view and edit your profile.'), findsOneWidget);
+    expect(find.byTooltip('Change photo'), findsOneWidget);
     navigator.pushNamed('/settings');
     await tester.pumpAndSettle();
     expect(find.text('Delete account'), findsOneWidget);
@@ -206,7 +206,8 @@ void main() {
     expect(find.text('Medical and emergency use'), findsOneWidget);
     navigator.pushNamed('/support');
     await tester.pumpAndSettle();
-    expect(find.text('Raise a ticket'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Raise a Ticket'), 100);
+    expect(find.text('Raise a Ticket'), findsOneWidget);
   });
 
   testWidgets('demo navigation follows the delivery modules', (tester) async {

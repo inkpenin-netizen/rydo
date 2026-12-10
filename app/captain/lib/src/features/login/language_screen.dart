@@ -85,13 +85,12 @@ class WelcomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => WelcomeLayout(
     landing: true,
     children: [
-      const Text(
-        'rydo',
-        style: TextStyle(
-          fontFamily: 'Pacifico',
-          color: AppPalette.cyan,
-          fontSize: 48,
-        ),
+      Image.asset(
+        'assets/images/pickus_logo.png',
+        width: 174,
+        height: 64,
+        fit: BoxFit.contain,
+        semanticLabel: 'Pickus',
       ),
       const SizedBox(height: 6),
       const CaptainText(

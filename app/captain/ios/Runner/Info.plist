@@ -8,6 +8,8 @@
 	<string>Captain</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select a profile photo for your Captain account.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a profile photo for your Captain account.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
