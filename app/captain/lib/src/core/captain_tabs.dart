@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../features/profile/profile_screen.dart';
 import '../features/support/support_screen.dart';
+import '../features/wallet/wallet_view.dart';
 import 'captain_locale.dart';
 import 'module_screen.dart';
 
@@ -41,6 +42,16 @@ class _CaptainTabsState extends State<CaptainTabs> {
   static const _barHeight = 80.0;
   static const _bottomGap = 12.0;
   late CaptainTab _selected = widget.initialTab;
+  final _profileKey = GlobalKey<ProfileScreenState>();
+
+  Future<void> _select(CaptainTab tab) async {
+    if (_selected == tab) return;
+    if (_selected == CaptainTab.profile &&
+        await _profileKey.currentState?.allowLeaving() == false) {
+      return;
+    }
+    if (mounted) setState(() => _selected = tab);
+  }
 
   @override
   void didUpdateWidget(covariant CaptainTabs oldWidget) {
@@ -142,9 +153,7 @@ class _CaptainTabsState extends State<CaptainTabs> {
                           0.0,
                           1.0,
                         ),
-                        onTap: () {
-                          if (_selected != tab) setState(() => _selected = tab);
-                        },
+                        onTap: () => _select(tab),
                       ),
                     ),
                 ],
@@ -194,20 +203,14 @@ class _CaptainTabsState extends State<CaptainTabs> {
   }
 
   Widget _screen(double clearance) {
-    final screen = switch (_selected) {
-      CaptainTab.support => const SupportScreen(),
-      CaptainTab.profile => const ProfileScreen(),
-      _ => null,
-    };
-    if (screen != null) {
-      // Keep these standalone scaffolds (including snackbars) above the bar.
-      return ColoredBox(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: clearance),
-          child: screen,
-        ),
-      );
+    if (_selected == CaptainTab.wallet) {
+      return WalletView(bottomClearance: clearance);
+    }
+    if (_selected == CaptainTab.support) {
+      return SupportScreen(bottomClearance: clearance);
+    }
+    if (_selected == CaptainTab.profile) {
+      return ProfileScreen(key: _profileKey, bottomClearance: clearance);
     }
     return ModuleScreen(
       key: ValueKey(_selected.module),
@@ -240,66 +243,63 @@ class _TabItem extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
-      child: Tooltip(
-        message: label,
-        excludeFromSemantics: true,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final width = math.min(_tileSize, constraints.maxWidth);
-            final color = Color.lerp(_inactive, Colors.white, progress)!;
-            return Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: _tileRadius,
-                child: Center(
-                  child: ExcludeSemantics(
-                    child: SizedBox(
-                      width: width,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox.square(
-                            dimension: 30,
-                            child: Transform.scale(
-                              scale: (23 + 7 * progress) / 30,
-                              child: Image.asset(
-                                'assets/images/tabs/${tab.name}.png',
-                                fit: BoxFit.contain,
-                                color: color,
-                                colorBlendMode: BlendMode.srcIn,
-                              ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = math.min(_tileSize, constraints.maxWidth);
+          final color = Color.lerp(_inactive, Colors.white, progress)!;
+          return Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              hoverColor: Colors.transparent,
+              borderRadius: _tileRadius,
+              child: Center(
+                child: ExcludeSemantics(
+                  child: SizedBox(
+                    width: width,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox.square(
+                          dimension: 30,
+                          child: Transform.scale(
+                            scale: (23 + 7 * progress) / 30,
+                            child: Image.asset(
+                              'assets/images/tabs/${tab.name}.png',
+                              fit: BoxFit.contain,
+                              color: color,
+                              colorBlendMode: BlendMode.srcIn,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: SizedBox(
-                              height: 16,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    color: color,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.15,
-                                  ),
+                        ),
+                        const SizedBox(height: 4),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: SizedBox(
+                            height: 16,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: color,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  height: 1.15,
                                 ),
                               ),
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

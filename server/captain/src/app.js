@@ -3,12 +3,20 @@ import { randomUUID } from 'node:crypto';
 import { ApiError, required } from './lib/errors.js';
 import { authenticate, loginWithPassword, logout, publicCaptain, requestOtp, setCredentials, verifyOtp } from './modules/auth/service.js';
 import { listOrders, moveOrder, orderFor, orderResponse } from './modules/orders/service.js';
+import { walletSummary, walletTransaction, walletTransactions } from './modules/wallet/service.js';
+import { captainNotifications, markNotificationsRead, unreadCount } from './modules/notifications/service.js';
 
 function json(res, status, value) {
   res.set('Cache-Control', 'no-store').status(status).json(value);
 }
 
 const clean = (value, max = 120) => required(value, 'value').slice(0, max);
+const supportCategories = new Set([
+  'orders', 'wallet', 'bank', 'kyc', 'account', 'gps', 'app', 'other',
+]);
+function publicTicket({ requestId, ...ticket }) {
+  return ticket;
+}
 const photoData = (value) => {
   if (value === null) return null;
   if (typeof value !== 'string' || value.length > 350000) throw new ApiError(400, 'Invalid profile photo');
@@ -170,15 +178,78 @@ export function createApp(store) {
         return json(res, 200, { deliveries: delivered.length, total: delivered.reduce((sum, order) => sum + order.fee, 0), orders: delivered.map((order) => ({ id: order.id, fee: order.fee })) });
       }
       if (method === 'GET' && path === '/api/v1/wallet') {
-        const total = store.data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered').reduce((sum, order) => sum + order.fee, 0);
-        return json(res, 200, { balance: total, currency: 'INR', payouts: [] });
+        return json(res, 200, walletSummary(store, captain));
       }
-      if (method === 'GET' && path === '/api/v1/notifications') return json(res, 200, store.data.notifications.filter((item) => item.captainId === captain.id));
-      if (method === 'GET' && path === '/api/v1/support/tickets') return json(res, 200, store.data.tickets.filter((item) => item.captainId === captain.id));
+      if (method === 'GET' && path === '/api/v1/wallet/transactions') {
+        if (typeof req.query.id === 'string' && req.query.id) {
+          return json(res, 200, walletTransaction(store, captain, req.query.id));
+        }
+        return json(res, 200, walletTransactions(store, captain, req.query));
+      }
+      if (method === 'GET' && path === '/api/v1/notifications') {
+        return json(res, 200, req.query.summary === '1'
+          ? { unreadCount: unreadCount(store, captain) }
+          : captainNotifications(store, captain));
+      }
+      if (method === 'PATCH' && path === '/api/v1/notifications/read-all') {
+        return json(res, 200, markNotificationsRead(store, captain));
+      }
+      const notificationRead = path.match(/^\/api\/v1\/notifications\/([^/]+)\/read$/);
+      if (method === 'PATCH' && notificationRead) {
+        let id;
+        try {
+          id = decodeURIComponent(notificationRead[1]);
+        } catch {
+          throw new ApiError(400, 'Invalid notification identifier');
+        }
+        return json(res, 200, markNotificationsRead(store, captain, id));
+      }
+      if (method === 'GET' && path === '/api/v1/support/tickets') {
+        return json(res, 200, store.data.tickets.filter((item) => item.captainId === captain.id).map(publicTicket));
+      }
       if (method === 'POST' && path === '/api/v1/support/tickets') {
-        const ticket = { id: randomUUID(), captainId: captain.id, subject: clean(body.subject), message: clean(body.message, 2000), status: 'open', createdAt: new Date().toISOString() };
-        store.update((data) => { data.tickets.push(ticket); });
-        return json(res, 201, ticket);
+        if (body.category !== undefined && !supportCategories.has(body.category)) {
+          throw new ApiError(400, 'Choose a valid support category');
+        }
+        if (body.requestId !== undefined &&
+            (typeof body.requestId !== 'string' || !/^[a-f0-9]{32}$/.test(body.requestId))) {
+          throw new ApiError(400, 'Invalid ticket request identifier');
+        }
+        const subject = clean(body.subject);
+        const message = clean(body.message, 2000);
+        if (body.requestId !== undefined) {
+          const existing = store.data.tickets.find((entry) =>
+            entry.captainId === captain.id && entry.requestId === body.requestId);
+          if (existing) {
+            if (existing.subject !== subject || existing.message !== message ||
+                existing.category !== body.category || existing.orderId !== body.orderId) {
+              throw new ApiError(409, 'Ticket request identifier is already in use');
+            }
+            return json(res, 200, publicTicket(existing));
+          }
+        }
+        if (body.orderId !== undefined && !store.data.orders.some((order) =>
+          order.id === body.orderId && order.captainId === captain.id)) {
+          throw new ApiError(404, 'Order not found');
+        }
+        const ticket = {
+          id: randomUUID(),
+          captainId: captain.id,
+          subject,
+          message,
+          status: 'open',
+          createdAt: new Date().toISOString(),
+          ...(body.category !== undefined && { category: body.category }),
+          ...(body.orderId !== undefined && { orderId: body.orderId }),
+          ...(body.requestId !== undefined && { requestId: body.requestId }),
+        };
+        try {
+          store.update((data) => { data.tickets.push(ticket); });
+        } catch (error) {
+          if (store.data.tickets.at(-1) === ticket) store.data.tickets.pop();
+          throw error;
+        }
+        return json(res, 201, publicTicket(ticket));
       }
       if (method === 'POST' && path === '/api/v1/safety/incidents') {
         const incident = { id: randomUUID(), captainId: captain.id, description: clean(body.description, 2000), createdAt: new Date().toISOString() };

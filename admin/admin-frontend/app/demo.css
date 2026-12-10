@@ -1143,7 +1143,9 @@ textarea {
 .sidebar-collapsed .brand-row {
   padding: 0;
 }
-.sidebar-collapsed .brand-word,
+.sidebar-collapsed .brand-logo {
+  width: 52px;
+}
 .sidebar-collapsed .workspace-label,
 .sidebar-collapsed .nav-group h3,
 .sidebar-collapsed nav a span,
@@ -1487,7 +1489,9 @@ textarea {
   .efficiency-grid strong {
     font-size: 22px;
   }
-  .sidebar-collapsed .brand-word,
+  .sidebar-collapsed .brand-logo {
+    width: 144px;
+  }
   .sidebar-collapsed .workspace-label,
   .sidebar-collapsed .nav-group h3,
   .sidebar-collapsed nav a span,

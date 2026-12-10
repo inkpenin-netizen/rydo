@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/captain_locale.dart';
 import '../support/support_screen.dart';
+import '../profile/profile_screen.dart' show captainProfilePhoto;
 
 const _accent = Color(0xFF05A5C9);
 const _accentTint = Color(0xFFEAF8FC);
@@ -47,6 +48,7 @@ class HomeDashboardView extends StatefulWidget {
     this.profile,
     this.order,
     this.offer,
+    this.unreadNotifications = 0,
     this.bottomClearance,
   });
 
@@ -56,6 +58,7 @@ class HomeDashboardView extends StatefulWidget {
   final Future<void> Function() refresh;
   final Map<String, dynamic>? summary, profile, order;
   final Widget? offer;
+  final int unreadNotifications;
   final double? bottomClearance;
 
   @override
@@ -217,7 +220,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   Icons.notifications_none_rounded,
                   context.tr('Notifications'),
                   'notifications',
-                  showBadge: widget.offer != null,
+                  badgeCount: widget.unreadNotifications,
                 ),
                 const SizedBox(width: 9),
                 _headerAction(
@@ -237,21 +240,34 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     IconData icon,
     String tooltip,
     String destination, {
-    bool showBadge = false,
-  }) => IconButton(
-    tooltip: tooltip,
-    onPressed: () => widget.navigate(destination),
-    style: IconButton.styleFrom(
-      backgroundColor: const Color(0xEFFFFFFF),
-      foregroundColor: _ink,
-      minimumSize: const Size.square(44),
-    ),
-    icon: Badge(
-      isLabelVisible: showBadge,
-      backgroundColor: const Color(0xFFE2384D),
-      child: Icon(icon, size: 24),
-    ),
-  );
+    int badgeCount = 0,
+  }) {
+    final photo = destination == 'profile'
+        ? captainProfilePhoto(widget.profile?['photoData'])
+        : null;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: () => widget.navigate(destination),
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xEFFFFFFF),
+        foregroundColor: _ink,
+        minimumSize: const Size.square(44),
+      ),
+      icon: Badge(
+        isLabelVisible: badgeCount > 0,
+        label: Text(badgeCount > 99 ? '99+' : '$badgeCount'),
+        backgroundColor: const Color(0xFFE2384D),
+        child: photo == null
+            ? Icon(icon, size: 24)
+            : CircleAvatar(
+                radius: 14,
+                foregroundImage: photo,
+                onForegroundImageError: (_, _) {},
+                child: Icon(icon, size: 24),
+              ),
+      ),
+    );
+  }
 
   Widget _summary() {
     final summary = widget.summary;
@@ -556,15 +572,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               if (orderId != null && orderId.isNotEmpty)
                 TextButton.icon(
                   onPressed: () async {
-                    final sent = await showSupportTicketDialog(
-                      context,
-                      orderId: orderId,
-                    );
-                    if (sent && mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: CaptainText('Issue reported')),
-                      );
-                    }
+                    await showSupportTicketDialog(context, orderId: orderId);
                   },
                   style: TextButton.styleFrom(foregroundColor: _accentInk),
                   icon: const Icon(Icons.flag_outlined, size: 18),

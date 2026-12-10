@@ -5,7 +5,8 @@ import { z } from "zod";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { BrandLogo } from "../../components/brand-logo";
 import { api } from "../../lib/api";
 const schema = z.object({
   email: z.email(),
@@ -23,8 +24,8 @@ export default function Login() {
   return (
     <main className="login">
       <section className="login-art">
-        <div className="brand" style={{ color: "white" }}>
-          <ShieldCheck /> pickus.
+        <div className="login-art-brand">
+          <BrandLogo />
         </div>
         <div>
           <span className="badge">OPERATIONS WORKSPACE</span>
@@ -41,8 +42,8 @@ export default function Login() {
         <small>Authorized administrators only</small>
       </section>
       <section className="login-form">
-        <div className="brand" style={{ marginBottom: 40 }}>
-          pickus.
+        <div className="login-form-brand">
+          <BrandLogo />
         </div>
         <h1>Welcome back</h1>
         <p className="muted" style={{ marginBottom: 28 }}>

@@ -126,17 +126,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: const CaptainText('Skip'),
                   ),
                 ),
-                const Positioned(
+                Positioned(
                   top: 65,
                   left: 0,
                   right: 0,
-                  child: CaptainText(
-                    'rydo',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Pacifico',
-                      fontSize: 54,
-                      color: _cyan,
+                  child: Center(
+                    child: Image.asset(
+                      'assets/images/pickus_logo.png',
+                      width: 190,
+                      height: 72,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Pickus',
                     ),
                   ),
                 ),
