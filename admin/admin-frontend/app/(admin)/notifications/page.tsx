@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { api, type Admin } from "../../../lib/api";
 import { Guard, ErrorMessage } from "../../../components/shell";
+import { TestDeviceForm } from "../../../features/notifications/test-device-form";
 type Campaign = {
   id: string;
   name: string;
@@ -71,6 +72,7 @@ function Notifications() {
         )}
       </div>
       <ErrorMessage error={summary.error} />
+      {me.data?.superAdmin && <TestDeviceForm />}
       {summary.data && (
         <>
           <div className="notice">

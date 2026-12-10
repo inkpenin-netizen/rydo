@@ -3,7 +3,7 @@ import type { PrismaClient } from "@prisma/client";
 import multer from "multer";
 import sharp from "sharp";
 import { randomUUID } from "node:crypto";
-import { storage } from "./firebase.js";
+import { saveImage } from "./image-storage.js";
 import { HttpError } from "../errors.js";
 export function mediaRoutes(
   db: PrismaClient,
@@ -57,23 +57,11 @@ export function mediaRoutes(
           400,
           "Optimized image exceeds the 1 MB notification limit",
         );
-      const bucket = storage(),
-        id = randomUUID(),
-        path = `notification-media/${id}.jpg`,
-        file = bucket.file(path);
-      // Non-sensitive campaign art only. A random download token allows devices to
-      // retrieve the object; KYC documents must never use this media bucket/policy.
-      const downloadToken = randomUUID();
-      await file.save(image, {
-        resumable: false,
-        metadata: {
-          contentType: "image/jpeg",
-          cacheControl: "public,max-age=86400",
-          metadata: { firebaseStorageDownloadTokens: downloadToken },
-        },
-      });
+      const id = randomUUID();
+      const path = `notification-media/${id}.jpg`;
+      const file = await saveImage(path, image);
       try {
-        const url = `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket.name)}/o/${encodeURIComponent(path)}?alt=media&token=${downloadToken}`;
+        const url = file.url;
         const actor = (req as Request & { identity: { id: string } }).identity
           .id;
         const media = await db.$transaction(async (tx) => {
@@ -100,7 +88,7 @@ export function mediaRoutes(
         });
         res.status(201).json(media);
       } catch (error) {
-        await file.delete().catch(() => {});
+        await file.remove().catch(() => {});
         throw error;
       }
     },

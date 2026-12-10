@@ -11,6 +11,7 @@ import {
 function Details({ id }: { id: string }) {
   const client = useQueryClient(),
     [schedule, setSchedule] = useState(""),
+    [repeatDaily, setRepeatDaily] = useState(false),
     [editing, setEditing] = useState(false);
   const me = useQuery<Admin>({ queryKey: ["me"] }),
     q = useQuery({
@@ -122,6 +123,12 @@ function Details({ id }: { id: string }) {
         </section>
         <section className="card stack">
           <h2>Campaign actions</h2>
+          {c.repeatDaily && <div className="notice">
+            Repeats daily at the selected IST time until expiry.
+            {c.nextRepeatAt && <p>Next repeat: {new Date(c.nextRepeatAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>}
+            {can("cancel") && <button className="btn secondary" disabled={action.isPending} onClick={() => action.mutate({name: "stop-repeat"})}>Stop daily repeat</button>}
+            <p>Stopping repeat prevents future runs. Already scheduled notifications keep their own cancel control.</p>
+          </div>}
           <ErrorMessage error={estimate.error} />
           <p className="muted">
             Current eligible audience: {estimate.data?.recipients ?? "loading"}{" "}
@@ -210,12 +217,14 @@ function Details({ id }: { id: string }) {
                       )
                         action.mutate({
                           name: "schedule",
-                          body: { scheduledAt: date.toISOString() },
+                          body: { scheduledAt: date.toISOString(), repeatDaily },
                         });
                     }}
                   >
                     Schedule campaign
                   </button>
+                  <label><input type="checkbox" checked={repeatDaily} onChange={e => setRepeatDaily(e.target.checked)} /> Repeat every day at this time (IST)</label>
+                  <p className="muted">Daily notifications stop at the campaign expiry. If the worker was offline, only one missed run is sent when it resumes.</p>
                 </>
               )}
             </>

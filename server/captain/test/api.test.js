@@ -1,3 +1,5 @@
+import sharp from 'sharp';
+const photo = 'data:image/jpeg;base64,' + (await sharp({create:{width:8,height:8,channels:3,background:'#ffffff'}}).jpeg().toBuffer()).toString('base64');
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import fs from 'node:fs';
@@ -76,13 +78,16 @@ test('captain onboarding and delivery lifecycle', async () => {
   assert.deepEqual(offers.data[0].customer, { area: 'Adyar' });
   assert.deepEqual((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer, { area: 'Adyar' });
   const route = '/api/v1/orders/ORD-98214/actions/';
-  assert.equal((await call('POST', route + 'delivered', { proofType: 'otp' }, token)).status, 409);
+  assert.equal((await call('POST', route + 'delivered', { proofType: 'otp', photo }, token)).status, 409);
   for (const action of ['accepted', 'at_pickup']) assert.equal((await call('POST', route + action, {}, token)).status, 200);
   assert.equal((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer.name, 'Ananya R.');
   assert.equal((await call('POST', route + 'picked_up', {}, token)).status, 400);
-  assert.equal((await call('POST', route + 'picked_up', { sealIntact: true }, token)).status, 200);
+  assert.equal((await call('POST', route + 'picked_up', {sealIntact:true}, token)).status, 400);
+  assert.equal((await call('POST', route + 'picked_up', { sealIntact: true, photo }, token)).status, 200);
   assert.equal((await call('POST', route + 'at_delivery', {}, token)).status, 200);
-  assert.equal((await call('POST', route + 'delivered', { proofType: 'otp' }, token)).status, 200);
+  assert.equal((await call('POST', route + 'delivered', {proofType:'otp'}, token)).status, 400);
+  assert.equal((await call('POST', route + 'delivered', {proofType:'otp',photo:'data:image/jpeg;base64,aW52YWxpZA=='}, token)).status, 400);
+  assert.equal((await call('POST', route + 'delivered', { proofType: 'otp', photo }, token)).status, 200);
   assert.equal((await call('GET', '/api/v1/earnings', undefined, token)).data.total, 72);
   const wallet = (await call('GET', '/api/v1/wallet', undefined, token)).data;
   assert.equal(wallet.balance, 72);
@@ -224,9 +229,11 @@ test('account deletion after delivery removes identity but keeps an unlinked ord
   for (const action of ['accepted', 'at_pickup']) {
     assert.equal((await call('POST', route + action, {}, token)).status, 200);
   }
-  assert.equal((await call('POST', route + 'picked_up', { sealIntact: true }, token)).status, 200);
+  assert.equal((await call('POST', route + 'picked_up', { sealIntact: true, photo }, token)).status, 200);
   assert.equal((await call('POST', route + 'at_delivery', {}, token)).status, 200);
-  assert.equal((await call('POST', route + 'delivered', { proofType: 'otp' }, token)).status, 200);
+  assert.equal((await call('POST', route + 'delivered', {proofType:'otp'}, token)).status, 400);
+  assert.equal((await call('POST', route + 'delivered', {proofType:'otp',photo:'data:image/jpeg;base64,aW52YWxpZA=='}, token)).status, 400);
+  assert.equal((await call('POST', route + 'delivered', { proofType: 'otp', photo }, token)).status, 200);
   assert.equal((await call('DELETE', '/api/v1/captain/me', undefined, token)).status, 200);
   assert.equal((await call('GET', '/api/v1/captain/me', undefined, token)).status, 401);
   assert.equal(testStore.data.captains.some((entry) => entry.id === captainId), false);

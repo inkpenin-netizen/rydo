@@ -9,7 +9,10 @@ import {
   editable,
   approvedUrl,
 } from "./validation.js";
-import { firebaseReady } from "./firebase.js";
+import { firebaseReady, messaging } from "./firebase.js";
+import { imageStorageReady } from "./image-storage.js";
+import { rateLimit } from "express-rate-limit";
+import { logEvent, errorCode } from "../logger.js";
 type Actor = Request & { identity?: { id: string } };
 const actor = (req: Request) => (req as Actor).identity!.id;
 const idFor = (req: Request) => z.uuid().parse(req.params.id);
@@ -28,6 +31,40 @@ export function notificationRoutes(
   permission: (value: string) => RequestHandler,
 ) {
   const r = Router();
+  r.post("/test-device", permission("notifications.send"),
+    rateLimit({ windowMs: 60000, limit: 5, standardHeaders: "draft-8", legacyHeaders: false }),
+    async (req, res) => {
+      const identity = (req as Request & { identity?: { superAdmin: boolean } }).identity;
+      if (!identity?.superAdmin) throw new HttpError(403, "Super Admin access required");
+      if (!firebaseReady()) throw new HttpError(503, "Configure Firebase before sending");
+      const body = z.object({
+        token: z.string().trim().min(20).max(4096),
+        title: z.string().trim().min(1).max(100),
+        description: z.string().trim().min(1).max(500),
+      }).strict().parse(req.body);
+      // Persist intent before contacting FCM. Never retain the device token in logs.
+      const intent = await db.auditLog.create({ data: {
+        actorId: actor(req), action: "notification.test_requested", details: { recipientCount: 1 },
+      } });
+      let providerId: string;
+      try {
+        providerId = await messaging().send({ token: body.token,
+          notification: { title: body.title, body: body.description },
+          data: { type: "ADMIN_TEST" },
+        });
+      } catch (error) {
+        logEvent("warn", "notification.test_failed", { requestId: intent.id, code: errorCode(error) });
+        throw new HttpError(502, "Firebase could not accept the test notification. Check the device token and Firebase setup before trying again.");
+      }
+      logEvent("info", "notification.test_accepted", { requestId: intent.id });
+      // A logging failure after provider acceptance must not prompt a duplicate send.
+      try {
+        await db.auditLog.create({ data: { actorId: actor(req), action: "notification.test_accepted", resourceId: intent.id, details: { providerId } } });
+      } catch (error) {
+        logEvent("error", "notification.test_audit_failed", { requestId: intent.id, code: errorCode(error) });
+      }
+      res.json({ accepted: true, providerId });
+    });
   const validate = (body: unknown) => {
     const value = campaignInput.parse(body);
     if (
@@ -108,8 +145,7 @@ export function notificationRoutes(
         inbox,
         confirmedDeliveries: null,
         firebaseConfigured: firebaseReady(),
-        storageConfigured:
-          firebaseReady() && !!process.env.FIREBASE_STORAGE_BUCKET,
+        storageConfigured: imageStorageReady(),
       });
     },
   );
@@ -211,18 +247,19 @@ export function notificationRoutes(
       ),
       permission("notifications.bulk"),
       async (req, res) => {
-        if (!firebaseReady() || !process.env.REDIS_URL)
+        if (!firebaseReady())
           throw new HttpError(
             503,
-            "Configure Firebase and Redis before sending or scheduling",
+            "Configure Firebase before sending or scheduling",
           );
         const id = idFor(req);
+        const repeatDaily = action === "schedule" && req.body?.repeatDaily === true;
         const when =
           action === "send"
             ? new Date()
             : new Date(
                 z
-                  .object({ scheduledAt: z.iso.datetime({ offset: true }) })
+                  .object({ scheduledAt: z.iso.datetime({ offset: true }), repeatDaily: z.boolean().optional() })
                   .strict()
                   .parse(req.body).scheduledAt,
               );
@@ -255,7 +292,8 @@ export function notificationRoutes(
               status: "PENDING_APPROVAL",
               approvedBy: { not: null },
             },
-            data: { status: "SCHEDULED", scheduledAt: when },
+            data: { status: "SCHEDULED", scheduledAt: when, repeatDaily,
+              nextRepeatAt: repeatDaily ? new Date(when.getTime() + 86400000) : null },
           });
           if (changed.count !== 1)
             throw new HttpError(
@@ -264,11 +302,20 @@ export function notificationRoutes(
             );
           await audit(tx, req, `notification.${action}`, id, {
             scheduledAt: when.toISOString(),
+            repeatDaily,
           });
         });
         res.json({ ok: true });
       },
     );
+  r.post("/:id/stop-repeat", permission("notifications.cancel"), async (req, res) => {
+    const id = idFor(req);
+    await db.$transaction(async tx => {
+      await tx.notificationCampaign.update({ where: { id }, data: { repeatDaily: false, nextRepeatAt: null } });
+      await audit(tx, req, "notification.daily_stopped", id);
+    });
+    res.json({ ok: true });
+  });
   r.post(
     "/:id/cancel",
     permission("notifications.cancel"),
@@ -280,7 +327,7 @@ export function notificationRoutes(
             id,
             status: { in: ["DRAFT", "PENDING_APPROVAL", "SCHEDULED"] },
           },
-          data: { status: "CANCELLED" },
+          data: { status: "CANCELLED", repeatDaily: false, nextRepeatAt: null },
         });
         if (changed.count !== 1)
           throw new HttpError(
@@ -297,10 +344,10 @@ export function notificationRoutes(
     permission("notifications.send"),
     permission("notifications.bulk"),
     async (req, res) => {
-      if (!firebaseReady() || !process.env.REDIS_URL)
+      if (!firebaseReady())
         throw new HttpError(
           503,
-          "Configure Firebase and Redis before retrying",
+          "Configure Firebase before retrying",
         );
       const id = idFor(req);
       await db.$transaction(async (tx) => {

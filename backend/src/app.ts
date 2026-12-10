@@ -30,6 +30,8 @@ import {
 import { mediaRoutes } from "./notifications/media.js";
 import { openapi } from "./openapi.js";
 import { demoRoutes } from "./demo/routes.js";
+import { randomUUID } from "node:crypto";
+import { logEvent, errorCode } from "./logger.js";
 
 type Config = {
   JWT_SECRET: string;
@@ -70,6 +72,19 @@ export function createApp(db: PrismaClient, config: Config) {
     path: "/api",
   };
   app.disable("x-powered-by");
+  app.use((req, res, next) => {
+    const start = Date.now();
+    const requestId = randomUUID();
+    res.locals.requestId = requestId;
+    res.setHeader("X-Request-Id", requestId);
+    res.on("finish", () => {
+      logEvent(res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info", "http.request", {
+        requestId, method: req.method,
+        path: req.path, status: res.statusCode, durationMs: Date.now() - start,
+      });
+    });
+    next();
+  });
   app.use(helmet());
   app.get("/openapi.json", (_req, res) => res.json(openapi));
   app.use(cors({ origin: config.ADMIN_ORIGIN, credentials: true }));
@@ -514,6 +529,7 @@ export function createApp(db: PrismaClient, config: Config) {
   app.use((_req, _res, next) => next(new HttpError(404, "Route not found")));
   app.use(
     (error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+      logEvent("warn", "http.request_error", { requestId: res.locals.requestId, code: errorCode(error) });
       if (error instanceof z.ZodError) {
         res.status(400).json({
           error: "Validation failed",

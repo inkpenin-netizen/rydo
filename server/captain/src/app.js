@@ -1,3 +1,4 @@
+import sharp from 'sharp';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { ApiError, required } from './lib/errors.js';
@@ -172,7 +173,17 @@ export function createApp(store) {
       }
       const orderMatch = path.match(/^\/api\/v1\/orders\/([^/]+)(?:\/actions\/([^/]+))?$/);
       if (orderMatch && method === 'GET' && !orderMatch[2]) return json(res, 200, orderResponse(orderFor(store, captain, orderMatch[1])));
-      if (orderMatch && method === 'POST' && orderMatch[2]) return json(res, 200, moveOrder(store, captain, orderMatch[1], orderMatch[2], body));
+      if (orderMatch && method === 'POST' && orderMatch[2]) {
+        if (['picked_up', 'delivered'].includes(orderMatch[2])) {
+          orderFor(store, captain, orderMatch[1]);
+          if (typeof body.photo !== 'string' || !body.photo.startsWith('data:image/jpeg;base64,') || body.photo.length > 470000) throw new ApiError(400, 'Product photo required (maximum 350 KB)');
+          try {
+            const image = await sharp(Buffer.from(body.photo.split(',')[1], 'base64'), { limitInputPixels: 12000000 }).rotate().resize(1024,1024,{fit:'inside',withoutEnlargement:true}).jpeg({quality:65}).toBuffer();
+            body.photo = 'data:image/jpeg;base64,' + image.toString('base64');
+          } catch { throw new ApiError(400, 'Invalid product photo. Retake the photo.'); }
+        }
+        return json(res, 200, moveOrder(store, captain, orderMatch[1], orderMatch[2], body));
+      }
       if (method === 'GET' && path === '/api/v1/earnings') {
         const delivered = store.data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered');
         return json(res, 200, { deliveries: delivered.length, total: delivered.reduce((sum, order) => sum + order.fee, 0), orders: delivered.map((order) => ({ id: order.id, fee: order.fee })) });

@@ -1,12 +1,14 @@
 import type { PrismaClient } from "@prisma/client";
 import type { Message } from "firebase-admin/messaging";
 import { audienceInput, audienceWhere } from "./validation.js";
+import { logEvent } from "../logger.js";
 export async function processCampaign(
   db: PrismaClient,
   send: (message: Message) => Promise<string>,
   job: { data: { campaignId: string }; attemptsMade: number },
 ) {
   const id = String(job.data.campaignId);
+  logEvent("info", "notification.campaign_started", { campaignId: id, attempt: job.attemptsMade + 1 });
   let campaign = await db.notificationCampaign.findUniqueOrThrow({
     where: { id },
     include: { media: true },
@@ -151,6 +153,7 @@ export async function processCampaign(
           where: { id: record.id },
           data: { status: "ACCEPTED", providerId },
         });
+        logEvent("info", "notification.provider_accepted", { campaignId: id, submissionId: record.id });
       } catch (error) {
         const code =
           typeof error === "object" && error && "code" in error
@@ -160,6 +163,7 @@ export async function processCampaign(
           "messaging/registration-token-not-registered",
           "messaging/invalid-registration-token",
         ].includes(code);
+        logEvent("warn", "notification.submission_failed", { campaignId: id, submissionId: record.id, code: code.slice(0, 150) });
         const retryable = [
           "messaging/server-unavailable",
           "messaging/internal-error",
@@ -198,6 +202,7 @@ export async function processCampaign(
   const unsuccessful = counts
     .filter((c) => c.status !== "ACCEPTED")
     .reduce((sum, c) => sum + c._count, 0);
+  logEvent("info", "notification.campaign_results", { campaignId: id, accepted, unsuccessful });
   await db.$transaction(async (tx) => {
     await tx.notificationCampaign.update({
       where: { id },

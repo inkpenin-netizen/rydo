@@ -2,6 +2,16 @@
 
 Flutter UI for the Captain delivery app. Run with `flutter run` from this directory.
 
+## Firebase configuration
+
+Android uses `android/app/google-services.json`; iOS bundles
+`ios/Runner/GoogleService-Info.plist` as a Runner resource. Both register
+`app.pickus.pickus` in Firebase project `pickus-e9a85`. Firebase Core initializes
+before app startup on Android and iOS. Other platforms skip initialization until
+their own Firebase configuration is added. iOS requires version 15 or later and
+must be built on macOS with Xcode. These files configure the client SDK; they do
+not enable backend Firebase Admin credentials, Google sign-in, or push messaging.
+
 The 24 screens are in `lib/src/features/`, one folder per module. Shared screen components and the module catalog are in `lib/src/core/`. Onboarding has four swipeable pages and opens login after the last page. The demo flow continues through registration, KYC, vehicle setup, dashboard, and the pickup/delivery steps. In demo mode, Previous/Next links follow the complete module order through Settings; the app bar's grid button opens any module directly. When connected to the API, the business action buttons drive the order flow.
 
 This is a UI prototype with sample order, earnings, and profile data. Production SMS, documents, QR scanning, payments, SOS, and support require external services or device integrations.

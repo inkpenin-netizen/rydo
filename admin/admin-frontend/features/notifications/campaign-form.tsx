@@ -14,6 +14,8 @@ export type Media = {
   bytes: number;
 };
 export type Campaign = {
+  repeatDaily: boolean;
+  nextRepeatAt: string | null;
   id: string;
   name: string;
   title: string;
