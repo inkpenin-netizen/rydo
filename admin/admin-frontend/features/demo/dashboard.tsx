@@ -29,12 +29,12 @@ import {
   ArrowUpRight,
   Download,
   RefreshCw,
-  CalendarDays,
   AlertTriangle,
   MapPin,
   Wallet,
   Clock3,
 } from "lucide-react";
+import { FilterToolbar } from "../../components/filter-toolbar";
 import { api } from "../../lib/api";
 import {
   useWorkspace,
@@ -49,6 +49,14 @@ import { FleetMap } from "./tracking";
 const day = (d: Date) =>
   new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
 const colors = ["#02A8C3", "#024386", "#3EF0D6", "#f0b44b", "#dc6680"];
+const rangeLabels: Record<string, string> = {
+  today: "Today",
+  yesterday: "Yesterday",
+  "7": "Last 7 days",
+  "30": "Last 30 days",
+  "60": "Last 60 days",
+  custom: "Custom dates",
+};
 function AnalyticsView({
   reports = false,
   dashboard = false,
@@ -59,6 +67,7 @@ function AnalyticsView({
   const now = new Date(),
     [from, setFrom] = useState(day(new Date(now.getTime() - 29 * 86400000))),
     [to, setTo] = useState(day(now)),
+    [range, setRange] = useState("30"),
     [city, setCity] = useState(""),
     [captainId, setCaptain] = useState(""),
     [shopId, setShop] = useState(""),
@@ -71,12 +80,20 @@ function AnalyticsView({
     ...(captainId ? { captainId } : {}),
     ...(shopId ? { shopId } : {}),
   });
+  const validRange =
+    /^\d{4}-\d{2}-\d{2}$/.test(from) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(to) &&
+    from <= to &&
+    Date.parse(to) - Date.parse(from) <= 366 * 86400000;
   const q = useQuery({
+    enabled: validRange,
     queryKey: ["demo-analytics", from, to, city, captainId, shopId],
     queryFn: () => api<Analytics>(`/demo/analytics?${params}`),
     refetchInterval: 30000,
   });
   const changeRange = (value: string) => {
+    setRange(value);
+    if (value === "custom") return;
     const today = new Date();
     setTo(day(today));
     if (value === "today") setFrom(day(today));
@@ -87,7 +104,12 @@ function AnalyticsView({
     } else
       setFrom(day(new Date(today.getTime() - (Number(value) - 1) * 86400000)));
   };
-  const data = q.data,
+  const updateCity = (value: string) => {
+    setCity(value);
+    setCaptain("");
+    setShop("");
+  };
+  const data = validRange ? q.data : undefined,
     k = data?.kpis;
   const exportReport = () => {
     if (!data) return;
@@ -156,6 +178,7 @@ function AnalyticsView({
           <button
             className="icon-btn"
             aria-label="Refresh analytics"
+            disabled={!validRange}
             onClick={() => {
               q.refetch();
               workspace.refetch();
@@ -173,92 +196,108 @@ function AnalyticsView({
           </button>
         </div>
       </header>
-      <section className="card filter-bar">
-        <div className="row">
-          <CalendarDays size={17} />
-          <select
-            aria-label="Date range"
-            defaultValue="30"
-            onChange={(e) => changeRange(e.target.value)}
-          >
-            <option value="today">Today</option>
-            <option value="yesterday">Yesterday</option>
-            <option value="7">Last 7 days</option>
-            <option value="30">Last 30 days</option>
-            <option value="60">Last 60 days</option>
-          </select>
-        </div>
-        <label>
-          From
-          <input
-            aria-label="From date"
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </label>
-        <label>
-          To
-          <input
-            aria-label="To date"
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </label>
-        <label>
-          City
-          <select
-            aria-label="Analytics city"
-            value={city}
-            onChange={(e) => {
-              setCity(e.target.value);
-              setCaptain("");
-              setShop("");
-            }}
-          >
-            <option value="">All cities</option>
-            {["Chennai", "Coimbatore", "Madurai"].map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        {!dashboard && (
-          <>
-            <label>
-              Medical shop
-              <select value={shopId} onChange={(e) => setShop(e.target.value)}>
-                <option value="">All shops</option>
-                {workspace.data?.modules.shops
-                  .filter((s) => !city || s.city === city)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label>
-              Captain
-              <select
-                value={captainId}
-                onChange={(e) => setCaptain(e.target.value)}
-              >
-                <option value="">All captains</option>
-                {workspace.data?.modules.captains
-                  .filter((c) => !city || c.city === city)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          </>
-        )}
+      <section className="card">
+        <FilterToolbar
+          chips={[
+            ...(range !== "30" ? [{
+              label: "Date",
+              value: range === "custom" && from && to ? `${from} to ${to}` : rangeLabels[range],
+              remove: () => changeRange("30"),
+            }] : []),
+            ...(city ? [{ label: "City", value: city, remove: () => updateCity("") }] : []),
+            ...(shopId ? [{
+              label: "Medical shop",
+              value: workspace.data?.modules.shops.find((shop) => shop.id === shopId)?.name ?? shopId,
+              remove: () => setShop(""),
+            }] : []),
+            ...(captainId ? [{
+              label: "Captain",
+              value: workspace.data?.modules.captains.find((captain) => captain.id === captainId)?.name ?? captainId,
+              remove: () => setCaptain(""),
+            }] : []),
+          ]}
+          onClear={() => {
+            changeRange("30");
+            updateCity("");
+          }}
+        >
+          <label>
+            Date range
+            <select value={range} onChange={(event) => changeRange(event.target.value)}>
+              {["today", "yesterday", "7", "30", "60", "custom"].map((value) => (
+                <option key={value} value={value}>{rangeLabels[value]}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            From
+            <input
+              aria-label="From date"
+              type="date"
+              value={from}
+              onChange={(e) => { setRange("custom"); setFrom(e.target.value); }}
+            />
+          </label>
+          <label>
+            To
+            <input
+              aria-label="To date"
+              type="date"
+              value={to}
+              onChange={(e) => { setRange("custom"); setTo(e.target.value); }}
+            />
+          </label>
+          <label>
+            City
+            <select
+              aria-label="Analytics city"
+              value={city}
+              onChange={(event) => updateCity(event.target.value)}
+            >
+              <option value="">All cities</option>
+              {["Chennai", "Coimbatore", "Madurai"].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          {!dashboard && (
+            <>
+              <label>
+                Medical shop
+                <select value={shopId} onChange={(e) => setShop(e.target.value)}>
+                  <option value="">All shops</option>
+                  {workspace.data?.modules.shops
+                    .filter((s) => !city || s.city === city)
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                Captain
+                <select
+                  value={captainId}
+                  onChange={(e) => setCaptain(e.target.value)}
+                >
+                  <option value="">All captains</option>
+                  {workspace.data?.modules.captains
+                    .filter((c) => !city || c.city === city)
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </>
+          )}
+        </FilterToolbar>
       </section>
+      {!validRange && <p className="error" role="alert">Choose an ordered date range of at most 366 days.</p>}
       <ErrorMessage error={q.error} />
-      {q.isPending ? (
+      {q.isPending && validRange ? (
         <Loading />
       ) : (
         data &&

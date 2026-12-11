@@ -1,4 +1,5 @@
 "use client";
+import { FilterToolbar } from "../../components/filter-toolbar";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -8,7 +9,6 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
-  Search,
   X,
   Play,
   Pause,
@@ -368,14 +368,28 @@ export function FleetMap({
     </div>
   );
 }
+const defaultTrackingCity = "Chennai";
+
 export function TrackingPage() {
   const q = useWorkspace(),
-    [city, setCity] = useState("Chennai"),
+    [city, setCity] = useState(defaultTrackingCity),
     [status, setStatus] = useState(""),
     [search, setSearch] = useState(""),
     [selected, setSelected] = useState(""),
     [moving, setMoving] = useState(false),
     [zones, setZones] = useState(false);
+  const updateCity = (value: string) => {
+    setCity(value);
+    setSelected("");
+  };
+  const updateStatus = (value: string) => {
+    setStatus(value);
+    setSelected("");
+  };
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setSelected("");
+  };
   if (q.isPending) return <Loading />;
   if (!q.data) return <ErrorMessage error={q.error} />;
   const captains = q.data.modules.captains.filter(
@@ -384,7 +398,7 @@ export function TrackingPage() {
         (!status || c.status === status) &&
         c.name.toLowerCase().includes(search.toLowerCase()),
     ),
-    captain = q.data.modules.captains.find((c) => c.id === selected),
+    captain = captains.find((c) => c.id === selected),
     order = captain
       ? q.data.modules.orders.find(
           (o) =>
@@ -410,48 +424,50 @@ export function TrackingPage() {
           {moving ? "Pause demo movement" : "Simulate movement"}
         </button>
       </header>
-      <section className="card filter-bar">
-        <label>
-          City
-          <select
-            value={city}
-            onChange={(e) => {
-              setCity(e.target.value);
-              setSelected("");
-            }}
-          >
-            {Object.keys(centres).map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Status
-          <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">All captains</option>
-            {["ONLINE", "BUSY", "OFFLINE"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
-        <div className="search-input">
-          <Search size={16} />
-          <input
-            aria-label="Find captain on map"
-            placeholder="Find captain…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-        <label className="permission">
-          <input
-            style={{ width: 18 }}
-            type="checkbox"
-            checked={zones}
-            onChange={(e) => setZones(e.target.checked)}
-          />
-          Show sample service boundary
-        </label>
+      <section className="card">
+        <FilterToolbar
+          search={{ label: "Find captain on map", placeholder: "Find captain...", value: search, change: updateSearch }}
+          chips={[
+            ...(city !== defaultTrackingCity ? [{ label: "City", value: city, remove: () => updateCity(defaultTrackingCity) }] : []),
+            ...(status ? [{ label: "Status", value: status, remove: () => updateStatus("") }] : []),
+          ]}
+          onClear={() => {
+            updateCity(defaultTrackingCity);
+            updateStatus("");
+            updateSearch("");
+          }}
+          actions={
+            <label className="permission">
+              <input
+                type="checkbox"
+                checked={zones}
+                onChange={(event) => setZones(event.target.checked)}
+              />
+              Show sample service boundary
+            </label>
+          }
+        >
+          <label>
+            City
+            <select
+              value={city}
+              onChange={(e) => updateCity(e.target.value)}
+            >
+              {Object.keys(centres).map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Status
+            <select value={status} onChange={(e) => updateStatus(e.target.value)}>
+              <option value="">All captains</option>
+              {["ONLINE", "BUSY", "OFFLINE"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+        </FilterToolbar>
       </section>
       <div className="tracking-layout">
         <section className="card map-card">

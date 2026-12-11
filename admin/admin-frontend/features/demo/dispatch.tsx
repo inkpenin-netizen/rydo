@@ -1,4 +1,5 @@
 "use client";
+import { FilterToolbar } from "../../components/filter-toolbar";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Truck, Package, Users, MapPin } from "lucide-react";
@@ -46,18 +47,27 @@ export function DispatchPage() {
             Match ready orders with eligible demo captains.
           </p>
         </div>
-        <select
-          aria-label="Dispatch city"
-          style={{ width: 180 }}
-          value={city}
-          onChange={(e) => setCity(e.target.value)}
-        >
-          <option value="">All cities</option>
-          {["Chennai", "Coimbatore", "Madurai"].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
       </header>
+      <section className="card">
+        <FilterToolbar
+          chips={city ? [{ label: "City", value: city, remove: () => setCity("") }] : []}
+          onClear={() => setCity("")}
+        >
+          <label>
+            City
+            <select
+              aria-label="Dispatch city"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+            >
+              <option value="">All cities</option>
+              {["Chennai", "Coimbatore", "Madurai"].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+        </FilterToolbar>
+      </section>
       <div className="mini-stats">
         {[
           { label: "In dispatch queue", value: orders.length, icon: Package },

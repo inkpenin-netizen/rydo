@@ -1,10 +1,10 @@
 "use client";
+import { FilterToolbar } from "../../../components/filter-toolbar";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   Plus,
-  Search,
   Bell,
   Send,
   CalendarClock,
@@ -130,18 +130,15 @@ function Notifications() {
         </>
       )}
       <div className="card">
-        <div className="row" style={{ maxWidth: 380, marginBottom: 20 }}>
-          <Search size={18} />
-          <input
-            aria-label="Search campaigns"
-            placeholder="Search campaign name"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
+        <FilterToolbar
+          search={{
+            label: "Search campaigns",
+            placeholder: "Search campaign name",
+            value: search,
+            change: (value) => { setSearch(value); setPage(1); },
+          }}
+          onClear={() => { setSearch(""); setPage(1); }}
+        />
         <ErrorMessage error={q.error} />
         {q.isPending ? (
           <div className="skeleton" />

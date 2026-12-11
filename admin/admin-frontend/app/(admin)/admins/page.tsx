@@ -1,4 +1,5 @@
 "use client";
+import { FilterToolbar } from "../../../components/filter-toolbar";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -10,7 +11,7 @@ import {
   flexRender,
   type ColumnDef,
 } from "@tanstack/react-table";
-import { Plus, Search, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { api, type Admin, type Role } from "../../../lib/api";
 import { Guard, ErrorMessage } from "../../../components/shell";
 const input = z.object({
@@ -145,18 +146,15 @@ function Admins() {
         )}
       </div>
       <div className="card">
-        <div className="row" style={{ maxWidth: 360, marginBottom: 20 }}>
-          <Search size={18} />
-          <input
-            aria-label="Search administrators"
-            placeholder="Search name or email"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
+        <FilterToolbar
+          search={{
+            label: "Search administrators",
+            placeholder: "Search name or email",
+            value: search,
+            change: (value) => { setSearch(value); setPage(1); },
+          }}
+          onClear={() => { setSearch(""); setPage(1); }}
+        />
         <ErrorMessage error={query.error} />
         {query.isPending ? (
           <div className="skeleton" />

@@ -1,6 +1,7 @@
 "use client";
+import { FilterToolbar } from "../../components/filter-toolbar";
 import { useState } from "react";
-import { Download, Search } from "lucide-react";
+import { Download } from "lucide-react";
 import { useWorkspace, time, exportCsv } from "../../lib/demo";
 import { ErrorMessage } from "../../components/shell";
 import { Loading, RecordLink } from "./ui";
@@ -50,20 +51,15 @@ export function DemoAudit() {
         </button>
       </header>
       <section className="card data-card">
-        <div className="data-toolbar">
-          <div className="search-input">
-            <Search size={16} />
-            <input
-              aria-label="Search demo activity"
-              placeholder="Search activity…"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-        </div>
+        <FilterToolbar
+          search={{
+            label: "Search demo activity",
+            placeholder: "Search activity...",
+            value: search,
+            change: (value) => { setSearch(value); setPage(1); },
+          }}
+          onClear={() => { setSearch(""); setPage(1); }}
+        />
         <div className="table-wrap">
           <table>
             <thead>
