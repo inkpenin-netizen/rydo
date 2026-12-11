@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -155,7 +156,7 @@ class _WalletViewState extends State<WalletView> {
             ),
             SafeArea(
               bottom: false,
-              child: RefreshIndicator(
+              child: BikeRefreshIndicator(
                 color: _brand,
                 onRefresh: _refresh,
                 child: CustomScrollView(
@@ -450,7 +451,7 @@ class _WalletViewState extends State<WalletView> {
                           if (page!.items.isEmpty)
                             const _SkeletonBlock(height: 56)
                           else
-                            const LinearProgressIndicator(color: _brand),
+                            const BikeLoader(color: _brand),
                         if (page?.error != null)
                           _errorCard(
                             page!.error!,
@@ -715,6 +716,7 @@ class _WalletSkeleton extends StatelessWidget {
     label: context.tr('Loading wallet'),
     child: const Column(
       children: [
+        ExcludeSemantics(child: BikeLoader()),
         _SkeletonBlock(height: 178),
         _SkeletonBlock(height: 64),
         _SkeletonBlock(height: 56),

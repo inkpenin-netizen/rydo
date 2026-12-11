@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -513,8 +514,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               icon: _uploading
                   ? const SizedBox.square(
                       dimension: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
+                      child: BikeLoader(
                         color: Colors.white,
                         semanticsLabel: 'Updating profile photo',
                       ),
@@ -601,10 +601,7 @@ class ProfileScreenState extends State<ProfileScreen> {
               minimumSize: const Size(0, 50),
             ),
             icon: _saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                ? const SizedBox.square(dimension: 18, child: BikeLoader())
                 : const Icon(Icons.save_outlined),
             label: CaptainText(_saving ? 'Saving profile…' : 'Save Profile'),
           ),
@@ -762,6 +759,7 @@ class _ProfileSkeleton extends StatelessWidget {
     label: context.tr('Loading profile'),
     child: Column(
       children: [
+        const ExcludeSemantics(child: BikeLoader()),
         const CircleAvatar(radius: 53, backgroundColor: _light),
         const SizedBox(height: 14),
         _block(24, width: 140),
