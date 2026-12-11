@@ -22,6 +22,14 @@ class DeliveryTaskView extends StatelessWidget {
   final ValueChanged<String> navigate;
   final Future<void> Function() refresh;
 
+  bool get _pickedUp => const {
+    'picked_up',
+    'at_delivery',
+    'delivered',
+    'failed',
+    'return_requested',
+  }.contains(_status);
+
   String get _status => '${order?['status'] ?? 'accepted'}';
   int get _step => switch (_status) {
     'picked_up' => 3,
@@ -157,17 +165,18 @@ class DeliveryTaskView extends StatelessWidget {
                             child: Column(
                               children: [
                                 _stop(context, true),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    vertical: 10,
-                                    horizontal: 12,
+                                if (_pickedUp)
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: 10,
+                                      horizontal: 12,
+                                    ),
+                                    child: Divider(
+                                      height: 1,
+                                      color: Color(0xFFDDEBF6),
+                                    ),
                                   ),
-                                  child: Divider(
-                                    height: 1,
-                                    color: Color(0xFFDDEBF6),
-                                  ),
-                                ),
-                                _stop(context, false),
+                                if (_pickedUp) _stop(context, false),
                               ],
                             ),
                           ),
@@ -549,86 +558,17 @@ class DeliveryTaskView extends StatelessWidget {
   }
 
   Widget _mapPreview(BuildContext context) => _card(
-    Padding(
-      padding: const EdgeInsets.all(4),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(13),
-        child: SizedBox(
-          height: 102,
-          child: Stack(
-            children: [
-              const Positioned.fill(
-                child: CustomPaint(painter: _RoutePreviewPainter()),
-              ),
-              const Positioned(
-                left: 45,
-                top: 38,
-                child: _MapPin(Icons.storefront, _teal),
-              ),
-              const Positioned(
-                right: 44,
-                top: 9,
-                child: _MapPin(Icons.home, Color(0xFFFF6476)),
-              ),
-              const Align(
-                alignment: Alignment(-.1, .25),
-                child: CircleAvatar(
-                  radius: 13,
-                  backgroundColor: Colors.white,
-                  child: Icon(Icons.navigation, color: _blue, size: 19),
-                ),
-              ),
-              Positioned(
-                left: 7,
-                top: 5,
-                child: CaptainText(
-                  demo ? 'Route preview' : 'Route illustration',
-                  style: const TextStyle(
-                    color: Color(0xFF57728B),
-                    fontSize: 9,
-                    backgroundColor: Color(0xCCFFFFFF),
-                  ),
-                ),
-              ),
-              Positioned(
-                right: 5,
-                bottom: 5,
-                child: Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  child: InkWell(
-                    onTap: () => _maps(
-                      context,
-                      _destination(_step >= 3 ? 'customer' : 'store'),
-                      _step < 3,
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.location_on, size: 14, color: _blue),
-                          const SizedBox(width: 3),
-                          CaptainText(
-                            '$_distance • $_eta',
-                            style: const TextStyle(
-                              color: _navy,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    ListTile(
+      leading: const Icon(Icons.location_on_outlined, color: _blue),
+      title: const CaptainText('View location'),
+      subtitle: CaptainText(
+        _pickedUp ? 'Deliver to Customer' : 'Pickup from Medical Shop',
+      ),
+      trailing: const Icon(Icons.open_in_new, color: _blue),
+      onTap: () => _maps(
+        context,
+        _destination(_pickedUp ? 'customer' : 'store'),
+        !_pickedUp,
       ),
     ),
   );
@@ -693,7 +633,7 @@ class DeliveryTaskView extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         _stopButton(
-          'Navigate',
+          'View location',
           Icons.near_me,
           true,
           () => _maps(context, destination, pickup),
@@ -794,80 +734,4 @@ class DeliveryTaskView extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _MapPin extends StatelessWidget {
-  const _MapPin(this.icon, this.color);
-  final IconData icon;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 30,
-    height: 30,
-    decoration: BoxDecoration(
-      color: color,
-      shape: BoxShape.circle,
-      border: Border.all(color: Colors.white, width: 2),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x22005B84),
-          blurRadius: 4,
-          offset: Offset(0, 3),
-        ),
-      ],
-    ),
-    child: Icon(icon, color: Colors.white, size: 21),
-  );
-}
-
-class _RoutePreviewPainter extends CustomPainter {
-  const _RoutePreviewPainter();
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFFE8F1F6),
-    );
-    final park = Paint()..color = const Color(0xFFD2F1DC);
-    canvas.drawOval(Rect.fromLTWH(-15, -10, 90, 45), park);
-    canvas.drawOval(Rect.fromLTWH(size.width - 65, 50, 100, 70), park);
-    final road = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 3;
-    for (double x = -100; x < size.width + 100; x += 36) {
-      canvas.drawLine(Offset(x, 0), Offset(x - 55, size.height), road);
-    }
-    for (double y = -100; y < size.height + 100; y += 29) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y + 105), road);
-    }
-    final path = Path()
-      ..moveTo(size.width * .17, size.height * .7)
-      ..lineTo(size.width * .32, size.height * .88)
-      ..lineTo(size.width * .4, size.height * .68)
-      ..lineTo(size.width * .53, size.height * .6)
-      ..lineTo(size.width * .59, size.height * .43)
-      ..lineTo(size.width * .69, size.height * .48)
-      ..lineTo(size.width * .73, size.height * .23)
-      ..lineTo(size.width * .84, size.height * .37)
-      ..lineTo(size.width * .86, size.height * .22);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF81C5FF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 7
-        ..strokeJoin = StrokeJoin.round,
-    );
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = _blue
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
