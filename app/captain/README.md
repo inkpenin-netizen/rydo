@@ -43,3 +43,24 @@ Sign in, turn **Online** on from Home, and leave Home open. It checks for reques
 The default `flutter run` starts in demo mode and cannot receive API orders. For a browser, run with `--dart-define=CAPTAIN_API_URL=http://localhost:3001` and start the API. The development server accepts Flutter web on changing localhost ports. Restart Flutter after changing a dart define.
 
 An APK built without `CAPTAIN_API_URL` opens in demo mode with sample data and cannot receive live orders. A release build connected to an API requires an HTTPS `CAPTAIN_API_URL`. The current development API refuses `NODE_ENV=production`; see `PRODUCTION_READINESS.md` at the repository root before attempting a production release.
+
+## Admin-managed splash video
+
+In the admin panel, open **Splash video**, upload a portrait H.264 MP4 (maximum
+20 MB; recommended length under 20 seconds), preview it, then choose **Publish
+this video**. Uploading alone does not replace the live video. **Restore bundled
+video** returns to the original asset. The app checks the published setting on
+startup, allows Skip, and falls back to the bundled asset on network/playback
+failure. Startup remains bounded by a 30-second safety timer.
+
+The admin backend is separate from the development Captain API. Set both when
+running on the Android emulator:
+
+```sh
+flutter run --dart-define=CAPTAIN_API_URL=http://10.0.2.2:3001 --dart-define=ADMIN_API_URL=http://10.0.2.2:4100
+```
+
+For a physical phone, use backend addresses reachable from that phone. Use HTTPS
+in production. Rebuild the installed app once to include this integration; later
+video publications require no app rebuild. If `ADMIN_API_URL` is omitted, the app
+tries `CAPTAIN_API_URL`; if neither is set, it uses the bundled video.

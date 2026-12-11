@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'package:flutter/material.dart';
 import '../../core/captain_locale.dart';
 import '../../core/google_maps_navigation.dart';
@@ -104,7 +105,7 @@ class DeliveryTaskView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF0F9FF),
-    body: RefreshIndicator(
+    body: BikeRefreshIndicator(
       onRefresh: refresh,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -117,7 +118,7 @@ class DeliveryTaskView extends StatelessWidget {
                 if (loading)
                   const Padding(
                     padding: EdgeInsets.all(40),
-                    child: CircularProgressIndicator(),
+                    child: BikeLoader(),
                   )
                 else if (order == null)
                   Padding(

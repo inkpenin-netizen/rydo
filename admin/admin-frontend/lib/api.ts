@@ -16,7 +16,12 @@ export async function api<T>(
   const response = await fetch(`${base}/api${path}`, {
     ...init,
     credentials: "include",
-    headers: { "Content-Type": "application/json", ...init.headers },
+    headers: {
+      ...(init.body instanceof FormData
+        ? {}
+        : { "Content-Type": "application/json" }),
+      ...init.headers,
+    },
     signal: init.signal ?? AbortSignal.timeout(15000),
   });
   if (

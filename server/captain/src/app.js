@@ -1,3 +1,4 @@
+import { partnerDelivery, partnerOrdersEnabled } from './lib/partner-delivery.js';
 import sharp from 'sharp';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
@@ -101,13 +102,29 @@ export function createApp(store) {
       }
 
       const captain = authenticate(store, req.headers.authorization);
+      let partnerList;
+      const orderStore = async () => {
+        if (!partnerOrdersEnabled()) return store;
+        partnerList ??= partnerDelivery(captain, 'list');
+        return { data: { ...store.data, orders: await partnerList } };
+      };
+      if (partnerOrdersEnabled() && method === 'GET' && path === '/api/v1/orders') {
+        const rows = (await orderStore()).data.orders;
+        return json(res, 200, req.query.status ? rows.filter(order => order.status === req.query.status) : rows);
+      }
+      const partnerMatch = path.match(/^\/api\/v1\/orders\/([^/]+)(?:\/actions\/([^/]+))?$/);
+      if (partnerOrdersEnabled() && partnerMatch) {
+        if (method === 'GET' && !partnerMatch[2]) return json(res, 200, await partnerDelivery(captain, 'get', partnerMatch[1]));
+        if (method === 'POST' && partnerMatch[2]) return json(res, 200, await partnerDelivery(captain, 'action', partnerMatch[1], { ...body, action: partnerMatch[2] }));
+      }
+
       if (method === 'POST' && path === '/api/v1/auth/logout') {
         logout(store, req.headers.authorization);
         return json(res, 200, { ok: true });
       }
       if (method === 'GET' && path === '/api/v1/captain/me') return json(res, 200, publicCaptain(captain));
       if (method === 'DELETE' && path === '/api/v1/captain/me') {
-        const active = store.data.orders.some((order) => order.captainId === captain.id &&
+        const active = (await orderStore()).data.orders.some((order) => order.captainId === captain.id &&
           ['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'failed'].includes(order.status));
         if (active) throw new ApiError(409, 'Finish or resolve your active delivery before deleting your account');
         store.update((data) => {
@@ -158,12 +175,13 @@ export function createApp(store) {
         return json(res, 200, kyc);
       }
       if (method === 'GET' && path === '/api/v1/dashboard') {
-        const own = store.data.orders.filter((order) => order.captainId === captain.id);
-        return json(res, 200, { online: captain.online, newOrders: listOrders(store, captain, 'requested').length, inProgress: own.filter((order) => !['delivered', 'failed', 'return_requested'].includes(order.status)).length, deliveries: own.filter((order) => order.status === 'delivered').length, earnings: own.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + order.fee, 0) });
+        const view = await orderStore();
+        const own = view.data.orders.filter((order) => order.captainId === captain.id);
+        return json(res, 200, { online: captain.online, newOrders: partnerOrdersEnabled() ? view.data.orders.filter(order => order.status === 'requested').length : listOrders(store, captain, 'requested').length, inProgress: own.filter((order) => !['delivered', 'failed', 'return_requested'].includes(order.status)).length, deliveries: own.filter((order) => order.status === 'delivered').length, earnings: own.filter((order) => order.status === 'delivered').reduce((sum, order) => sum + order.fee, 0) });
       }
       if (method === 'GET' && path === '/api/v1/orders') return json(res, 200, listOrders(store, captain, req.query.status).map(orderResponse));
       if (method === 'POST' && path === '/api/v1/dev/orders') {
-        if (process.env.NODE_ENV === 'production') throw new ApiError(404, 'Route not found');
+        if (process.env.NODE_ENV === 'production' || partnerOrdersEnabled()) throw new ApiError(404, 'Route not found');
         const order = store.update((data) => {
           const entry = { id: `ORD-${Date.now()}`, status: 'requested', captainId: null, store: { name: 'CityCare Pharmacy', area: 'Velachery' }, customer: { name: 'Ananya R.', area: 'Adyar' }, items: 3, pickupKm: 2.4, deliveryKm: 6.8, fee: 72, createdAt: new Date().toISOString(), events: [] };
           data.orders.push(entry);
@@ -185,17 +203,17 @@ export function createApp(store) {
         return json(res, 200, orderResponse(moveOrder(store, captain, orderMatch[1], orderMatch[2], body)));
       }
       if (method === 'GET' && path === '/api/v1/earnings') {
-        const delivered = store.data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered');
+        const delivered = (await orderStore()).data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered');
         return json(res, 200, { deliveries: delivered.length, total: delivered.reduce((sum, order) => sum + order.fee, 0), orders: delivered.map((order) => ({ id: order.id, fee: order.fee })) });
       }
       if (method === 'GET' && path === '/api/v1/wallet') {
-        return json(res, 200, walletSummary(store, captain));
+        return json(res, 200, walletSummary(await orderStore(), captain));
       }
       if (method === 'GET' && path === '/api/v1/wallet/transactions') {
         if (typeof req.query.id === 'string' && req.query.id) {
-          return json(res, 200, walletTransaction(store, captain, req.query.id));
+          return json(res, 200, walletTransaction(await orderStore(), captain, req.query.id));
         }
-        return json(res, 200, walletTransactions(store, captain, req.query));
+        return json(res, 200, walletTransactions(await orderStore(), captain, req.query));
       }
       if (method === 'GET' && path === '/api/v1/notifications') {
         return json(res, 200, req.query.summary === '1'
@@ -239,7 +257,7 @@ export function createApp(store) {
             return json(res, 200, publicTicket(existing));
           }
         }
-        if (body.orderId !== undefined && !store.data.orders.some((order) =>
+        if (body.orderId !== undefined && !(await orderStore()).data.orders.some((order) =>
           order.id === body.orderId && order.captainId === captain.id)) {
           throw new ApiError(404, 'Order not found');
         }
