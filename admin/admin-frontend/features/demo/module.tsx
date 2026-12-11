@@ -1,4 +1,5 @@
 "use client";
+import { FilterToolbar } from "../../components/filter-toolbar";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -14,7 +15,6 @@ import {
   Download,
   Search,
   ArrowUpDown,
-  SlidersHorizontal,
 } from "lucide-react";
 import { type Admin } from "../../lib/api";
 import {
@@ -40,6 +40,18 @@ export function ModulePage({ moduleKey }: { moduleKey: string }) {
     [selected, setSelected] = useState<Record<string, boolean>>({});
   const module = query.data?.catalog.find((m) => m.key === moduleKey);
   const all = query.data?.modules[moduleKey] ?? [];
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+  const updateCity = (value: string) => {
+    setCity(value);
+    setPage(1);
+  };
+  const updateStatus = (value: string) => {
+    setStatus(value);
+    setPage(1);
+  };
   const rows = useMemo(
     () =>
       all.filter(
@@ -91,14 +103,15 @@ export function ModulePage({ moduleKey }: { moduleKey: string }) {
               header: () => (
                 <button
                   className="table-sort"
-                  onClick={() =>
+                  onClick={() => {
                     setSorting([
                       {
                         id: key,
                         desc: sorting[0]?.id === key ? !sorting[0].desc : false,
                       },
-                    ])
-                  }
+                    ]);
+                    setPage(1);
+                  }}
                 >
                   {key === "createdAt"
                     ? "Created"
@@ -154,8 +167,13 @@ export function ModulePage({ moduleKey }: { moduleKey: string }) {
         <ErrorMessage error={query.error} />
       </div>
     );
-  const filter = () => setPage(1),
-    selectedRows = rows.filter((r) => selected[r.id]);
+  const clearFilters = () => {
+    setSearch("");
+    setCity("");
+    setStatus("");
+    setPage(1);
+  };
+  const selectedRows = rows.filter((r) => selected[r.id]);
   const sorted = table.getRowModel().rows,
     pageRows = sorted.slice((page - 1) * 15, page * 15);
   return (
@@ -199,51 +217,54 @@ export function ModulePage({ moduleKey }: { moduleKey: string }) {
         ))}
       </div>
       <section className="card data-card">
-        <div className="data-toolbar">
-          <div className="search-input">
-            <Search size={17} />
-            <input
-              aria-label={`Search ${module.title.toLowerCase()}`}
-              placeholder={`Search ${module.title.toLowerCase()}…`}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                filter();
-              }}
-            />
-          </div>
-          <div className="row">
-            <SlidersHorizontal size={16} />
+        <FilterToolbar
+          search={{
+            label: `Search ${module.title.toLowerCase()}`,
+            placeholder: `Search ${module.title.toLowerCase()}...`,
+            value: search,
+            change: updateSearch,
+          }}
+          chips={[
+            ...(city ? [{ label: "City", value: city, remove: () => updateCity("") }] : []),
+            ...(status ? [{ label: "Status", value: pretty(status), remove: () => updateStatus("") }] : []),
+          ]}
+          onClear={clearFilters}
+          actions={
             <select
-              aria-label="Filter city"
-              value={city}
-              onChange={(e) => {
-                setCity(e.target.value);
-                filter();
+              aria-label="Sort by"
+              value={sorting.length ? `${sorting[0].id}:${sorting[0].desc ? "desc" : "asc"}` : ""}
+              onChange={(event) => {
+                const [id, direction] = event.target.value.split(":");
+                setSorting(id ? [{ id, desc: direction === "desc" }] : []);
+                setPage(1);
               }}
             >
+              <option value="">Sort by</option>
+              {module.columns.flatMap((key) =>
+                ["asc", "desc"].map((direction) => (
+                  <option key={`${key}:${direction}`} value={`${key}:${direction}`}>
+                    {module.fields.find((field) => field.key === key)?.label ?? pretty(key)} ({direction === "asc" ? "ascending" : "descending"})
+                  </option>
+                )),
+              )}
+            </select>
+          }
+        >
+          <label>
+            City
+            <select value={city} onChange={(event) => updateCity(event.target.value)}>
               <option value="">All cities</option>
-              {["Chennai", "Coimbatore", "Madurai"].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
+              {["Chennai", "Coimbatore", "Madurai"].map((value) => <option key={value}>{value}</option>)}
             </select>
-            <select
-              aria-label="Filter status"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                filter();
-              }}
-            >
+          </label>
+          <label>
+            Status
+            <select value={status} onChange={(event) => updateStatus(event.target.value)}>
               <option value="">All statuses</option>
-              {module.statuses.map((s) => (
-                <option key={s} value={s}>
-                  {pretty(s)}
-                </option>
-              ))}
+              {module.statuses.map((value) => <option key={value} value={value}>{pretty(value)}</option>)}
             </select>
-          </div>
-        </div>
+          </label>
+        </FilterToolbar>
         <ErrorMessage error={query.error} />
         <div className="table-wrap">
           <table>
@@ -278,12 +299,7 @@ export function ModulePage({ moduleKey }: { moduleKey: string }) {
             <p>Try another search or clear your filters.</p>
             <button
               className="btn secondary"
-              onClick={() => {
-                setSearch("");
-                setCity("");
-                setStatus("");
-                setPage(1);
-              }}
+              onClick={clearFilters}
             >
               Clear filters
             </button>
