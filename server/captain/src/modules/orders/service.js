@@ -22,9 +22,13 @@ const isLiveRequest = (order) => order.status === 'requested' &&
   Date.now() < new Date(order.createdAt).getTime() + requestLifetimeMs;
 
 export function orderResponse(order) {
-  if (order.status !== 'requested') return order;
-  // Only the drop-off locality is needed to evaluate an unassigned request.
-  return { ...order, customer: { area: order.customer?.area } };
+  if (order.status === 'requested') {
+    return { ...order, customer: { area: order.customer?.area } };
+  }
+  if (['accepted', 'at_pickup'].includes(order.status)) {
+    return { ...order, customer: {} };
+  }
+  return order;
 }
 
 export function listOrders(store, captain, status) {

@@ -850,7 +850,15 @@ class _ModuleScreenState extends State<ModuleScreen> {
     'delivery_navigation' => [
       _navigationCard(
         'Delivery',
-        activeOrder?['customer'] as Map<String, dynamic>?,
+        (const {
+              'picked_up',
+              'at_delivery',
+              'delivered',
+              'failed',
+              'return_requested',
+            }).contains(activeOrder?['status'])
+            ? (activeOrder?['customer'] as Map<String, dynamic>?)
+            : null,
         false,
       ),
       _button(

@@ -76,11 +76,18 @@ test('captain onboarding and delivery lifecycle', async () => {
   assert.deepEqual((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer, { area: 'Adyar' });
   const route = '/api/v1/orders/ORD-98214/actions/';
   assert.equal((await call('POST', route + 'delivered', { proofType: 'otp', photo }, token)).status, 409);
-  for (const action of ['accepted', 'at_pickup']) assert.equal((await call('POST', route + action, {}, token)).status, 200);
-  assert.equal((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer.name, 'Ananya R.');
+  for (const action of ['accepted', 'at_pickup']) {
+    const result = await call('POST', route + action, {}, token);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data.customer, {});
+    assert.deepEqual((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer, {});
+    const orders = await call('GET', '/api/v1/orders', undefined, token);
+    assert.deepEqual(orders.data.find(order => order.id === 'ORD-98214').customer, {});
+  }
   assert.equal((await call('POST', route + 'picked_up', {}, token)).status, 400);
   assert.equal((await call('POST', route + 'picked_up', {sealIntact:true}, token)).status, 400);
   assert.equal((await call('POST', route + 'picked_up', { sealIntact: true, photo }, token)).status, 200);
+  assert.equal((await call('GET', '/api/v1/orders/ORD-98214', undefined, token)).data.customer.name, 'Ananya R.');
   assert.equal((await call('POST', route + 'at_delivery', {}, token)).status, 200);
   assert.equal((await call('POST', route + 'delivered', {proofType:'otp'}, token)).status, 400);
   assert.equal((await call('POST', route + 'delivered', {proofType:'otp',photo:'data:image/jpeg;base64,aW52YWxpZA=='}, token)).status, 400);

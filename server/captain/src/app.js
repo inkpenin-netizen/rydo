@@ -174,7 +174,7 @@ export function createApp(store) {
             body.photo = 'data:image/jpeg;base64,' + image.toString('base64');
           } catch { throw new ApiError(400, 'Invalid product photo. Retake the photo.'); }
         }
-        return json(res, 200, moveOrder(store, captain, orderMatch[1], orderMatch[2], body));
+        return json(res, 200, orderResponse(moveOrder(store, captain, orderMatch[1], orderMatch[2], body)));
       }
       if (method === 'GET' && path === '/api/v1/earnings') {
         const delivered = store.data.orders.filter((order) => order.captainId === captain.id && order.status === 'delivered');
