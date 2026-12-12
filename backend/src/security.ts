@@ -3,13 +3,15 @@ import jwt from "jsonwebtoken";
 import { z } from "zod";
 
 export const permissions = [
+  "captains.view",
+  "captains.manage",
+  "support.view",
+  "support.manage",
   "delivery.view",
   "delivery.manage",
   "app-content.view",
   "app-content.manage",
   "dashboard.view",
-  "captains.view",
-  "captains.approve",
   "demo.view",
   "demo.manage",
   "admins.view",

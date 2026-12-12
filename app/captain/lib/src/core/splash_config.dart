@@ -2,12 +2,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'captain_api.dart';
 
-/// The admin backend is separate from the development Captain API.
+/// App content and Captain APIs share the same backend.
 class SplashConfig {
-  static const baseUrl = String.fromEnvironment(
-    'ADMIN_API_URL',
-    defaultValue: CaptainApi.baseUrl,
-  );
+  static const baseUrl = CaptainApi.baseUrl;
 
   static Future<Uri?> videoUrl({http.Client? client, String? endpoint}) async {
     final base = endpoint ?? baseUrl;

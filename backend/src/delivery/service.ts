@@ -95,6 +95,14 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     catch { throw new HttpError(400, 'Invalid photo; retake the photo'); }
   }
   try { return await db.$transaction(async tx => {
+    // Serialize unified account changes (deactivation, deletion, KYC) with claims.
+    await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${c.id} FOR UPDATE`;
+    const account = await tx.captainAccount.findUnique({ where: { id: c.id } });
+    if (account) {
+      if (!account.active) throw new HttpError(403, 'Captain account is unavailable');
+      const vehicle = account.vehicle as Record<string, unknown>, kyc = account.kyc as Record<string, unknown>;
+      c = { id: account.id, name: account.name, phone: account.phone, online: account.online, vehicleNumber: String(vehicle.plate ?? ''), kycApproved: kyc.status === 'approved' };
+    }
     await tx.$queryRaw`SELECT id FROM "DeliveryOrder" WHERE id = ${id} FOR UPDATE`;
     const o = await getOrder(tx, environment, id), next = body.action;
     if (o.captainId === c.id && o.events.some(e => (e.payload as any).internalStatus === next)) return o;

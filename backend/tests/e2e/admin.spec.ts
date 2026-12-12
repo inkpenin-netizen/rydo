@@ -22,6 +22,25 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await db.$disconnect();
 });
+
+test("unified captain pages load from the same authenticated API", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Workspace overview" })).toBeVisible();
+  for (const [route, heading, endpoint] of [
+    ["/captains", "App captains", "/api/admin/captains"],
+    ["/delivery", "App deliveries", "/api/admin/delivery"],
+    ["/captain-support", "App support", "/api/admin/captain-support"],
+  ]) {
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === endpoint && r.request().method() === "GET");
+    await page.goto(route);
+    expect((await response).status()).toBe(200);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(page.locator("main section [role=alert]")).toHaveCount(0);
+  }
+});
 test("admin creates a role, a restricted account and a notification draft", async ({
   page,
 }) => {

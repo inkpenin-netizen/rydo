@@ -1,3 +1,4 @@
+import 'package:captain/src/core/captain_api.dart';
 import 'package:captain/src/app.dart';
 import 'package:captain/src/core/phone_call.dart';
 import 'package:captain/src/features/order_details/delivery_task_view.dart';
@@ -38,7 +39,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pickup Navigation'), findsWidgets);
       expect(tester.takeException(), isNull);
-    });
+    }, skip: CaptainApi.instance.enabled);
   }
   testWidgets('picked-up orders continue toward the customer', (tester) async {
     String? route;

@@ -2,6 +2,20 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>app-1-596401863968-ios-e9c44ff4675b4b72afab45</string>
+      </array>
+    </dict>
+  </array>
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>fetch</string>
+    <string>remote-notification</string>
+  </array>
 <key>NSCameraUsageDescription</key>
 <string>Take product photos to confirm pickup and delivery.</string>
 	<key>CFBundleDevelopmentRegion</key>

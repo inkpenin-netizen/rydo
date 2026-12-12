@@ -6,8 +6,8 @@ import { HttpError } from "../errors.js";
 export function firebaseReady() {
   return process.env.FIREBASE_ENABLED === "true";
 }
-function firebase() {
-  if (!firebaseReady())
+function firebase(authOnly = false) {
+  if (!(firebaseReady() || (authOnly && process.env.FIREBASE_AUTH_ENABLED === "true")))
     throw new HttpError(503, "Firebase integration is pending configuration");
   return (
     getApps()[0] ??
@@ -19,7 +19,7 @@ function firebase() {
   );
 }
 export const messaging = () => getMessaging(firebase());
-export const firebaseAuth = () => getAuth(firebase());
+export const firebaseAuth = () => getAuth(firebase(true));
 export const storage = () => {
   if (!process.env.FIREBASE_STORAGE_BUCKET)
     throw new HttpError(

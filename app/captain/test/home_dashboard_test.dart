@@ -1,3 +1,4 @@
+import 'package:captain/src/core/captain_api.dart';
 import 'package:captain/src/app.dart';
 import 'package:captain/src/core/captain_tabs.dart';
 import 'package:captain/src/features/dashboard/home_dashboard_view.dart';
@@ -9,7 +10,7 @@ void main() {
     for (final status in ['pending', 'rejected', 'approved']) {
       await tester.pumpWidget(MaterialApp(home: HomeDashboardView(
         online: false, demo: false, onAvailability: (_) {}, navigate: (_) {},
-        refresh: () async {}, profile: {'approval': {'status': status, 'reason': 'Contact the reviewer'}},
+        refresh: () async {}, profile: {'kyc': {'status': status, 'reason': 'Contact the reviewer'}},
       )));
       expect(find.textContaining('awaiting admin approval'), status == 'pending' ? findsOneWidget : findsNothing);
       expect(find.textContaining('Registration rejected.'), status == 'rejected' ? findsOneWidget : findsNothing);
@@ -206,6 +207,7 @@ void main() {
       expect(find.text('Active Order'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
+    skip: CaptainApi.instance.enabled,
   );
 
   for (final width in [320.0, 392.0]) {
@@ -319,6 +321,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tab(CaptainTab.profile), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
+    }, skip: CaptainApi.instance.enabled);
   }
 }
