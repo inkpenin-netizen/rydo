@@ -50,6 +50,14 @@ Browser tests use an installed Chrome channel. Database notification tests use a
 
 ## Deployment and operations
 
+### Captain approvals
+
+Set `CAPTAIN_SERVICE_URL` to the Captain API origin and `CAPTAIN_ADMIN_KEY` to a random secret of at least 32 characters in this backend. Set the same `CAPTAIN_ADMIN_KEY` in the Captain service. Keep this key server-side. Production connections require HTTPS.
+
+The Captain approvals page reads registrations directly from the Captain service. New and legacy accounts without an approval decision are pending. Administrators need `captains.view` to see the queue and `captains.approve` to review it. Super Admins receive both permissions automatically. Review reasons and reviewer IDs persist with the decision in the Captain store. Conflicting reviews return 409. Retrying the same decision is idempotent.
+
+The mobile app can sign in and complete its profile while pending. Going online and accepting orders require approval enforced by the Captain API. Pulling down on the home screen refreshes approval status. Rejected accounts require operator follow-up. Existing Captain file-store and production deployment limitations still apply.
+
 For the native Node.js web service on Render, use these settings:
 
 | Setting | Value |

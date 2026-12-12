@@ -15,6 +15,10 @@ OTP requests are limited per client IP and per phone number; verification attemp
 
 ## API
 
+New registrations appear in the admin Captain approvals queue. Existing accounts without a review decision also require approval. Pending and rejected accounts can sign in and complete their profile, but cannot go online or accept orders.
+
+Set `CAPTAIN_ADMIN_KEY` to the same random secret (at least 32 characters) used by `backend`, and configure `CAPTAIN_SERVICE_URL` in `backend` to point here. The service-only `/internal/captains` routes use that key. The mobile app must never receive it. The admin permissions are `captains.view` and `captains.approve`. Decisions and reviewer history persist in the Captain data file. This bridge retains the existing single-process storage limitation.
+
 All paths except `/health` and the OTP routes require `Authorization: Bearer <token>`.
 
 | Area | Routes |
@@ -22,7 +26,7 @@ All paths except `/health` and the OTP routes require `Authorization: Bearer <to
 | Sign-in | `POST /api/v1/auth/login`, `POST /api/v1/auth/credentials`, `POST /api/v1/auth/otp/request`, `POST /api/v1/auth/otp/verify`, `POST /api/v1/auth/logout` |
 | Captain | `GET/PATCH/DELETE /api/v1/captain/me`, `PATCH /api/v1/captain/availability`, `PUT /api/v1/captain/vehicle`, `PUT /api/v1/captain/kyc`, `GET/PATCH /api/v1/captain/settings` |
 | Work | `GET /api/v1/dashboard`, `GET /api/v1/orders`, `GET /api/v1/orders/:id`, `POST /api/v1/orders/:id/actions/:action` |
-| Local testing | `POST /api/v1/dev/orders` creates a new sample requested order for a signed-in captain |
+| Test fixtures | `POST /api/v1/dev/orders` is enabled only when tests explicitly pass `demoOrders: true` to `createApp` |
 | Account | `GET /api/v1/earnings`, `GET /api/v1/wallet`, `GET /api/v1/notifications` |
 | Wallet history | `GET /api/v1/wallet/transactions?month=YYYY-MM&after=<cursor>` |
 | Notification read state | `GET /api/v1/notifications?summary=1`, `PATCH /api/v1/notifications/:id/read`, `PATCH /api/v1/notifications/read-all` |

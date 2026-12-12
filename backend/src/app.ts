@@ -3,6 +3,7 @@ import express, {
   type Response,
   type NextFunction,
 } from "express";
+import { captainRoutes } from "./captains.js";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
@@ -274,6 +275,7 @@ export function createApp(db: PrismaClient, config: Config) {
       next();
     };
   app.use("/api/admin", mediaRoutes(db, requirePermission));
+  app.use("/api/captains", captainRoutes(requirePermission));
   app.use(
     "/api/demo",
     demoRoutes(db, config.DEMO_MODE === "true", requirePermission),

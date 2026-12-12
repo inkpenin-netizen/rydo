@@ -262,8 +262,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
         setState(() => _unreadNotifications = count);
       }
     } catch (_) {
-      if (mounted && api.token == null)
+      if (mounted && api.token == null) {
         setState(() => _unreadNotifications = 0);
+      }
     } finally {
       _checkingNotifications = false;
     }

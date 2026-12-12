@@ -5,6 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('approval status explains pending and rejected registrations', (tester) async {
+    for (final status in ['pending', 'rejected', 'approved']) {
+      await tester.pumpWidget(MaterialApp(home: HomeDashboardView(
+        online: false, demo: false, onAvailability: (_) {}, navigate: (_) {},
+        refresh: () async {}, profile: {'approval': {'status': status, 'reason': 'Contact the reviewer'}},
+      )));
+      expect(find.textContaining('awaiting admin approval'), status == 'pending' ? findsOneWidget : findsNothing);
+      expect(find.textContaining('Registration rejected.'), status == 'rejected' ? findsOneWidget : findsNothing);
+    }
+  });
   Finder tab(CaptainTab value) => find.byKey(ValueKey(value));
 
   testWidgets('active order shows the stage and next route leg', (

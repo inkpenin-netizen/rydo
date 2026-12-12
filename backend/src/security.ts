@@ -4,6 +4,8 @@ import { z } from "zod";
 
 export const permissions = [
   "dashboard.view",
+  "captains.view",
+  "captains.approve",
   "demo.view",
   "demo.manage",
   "admins.view",

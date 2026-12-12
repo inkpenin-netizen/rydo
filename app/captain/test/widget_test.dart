@@ -62,7 +62,7 @@ void main() {
       expect(tester.widget<EditableText>(password).obscureText, isFalse);
       await tester.enterText(find.byType(TextFormField).last, 'test-password');
       await _tap(tester, 'Continue');
-      expect(find.byTooltip('Home'), findsOneWidget);
+      expect(find.byKey(const ValueKey(CaptainTab.home)), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -161,7 +161,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         module.id == 'dashboard'
-            ? find.byTooltip('Home')
+            ? find.byKey(const ValueKey(CaptainTab.home))
             : find.text(
                 module.id == 'login'
                     ? 'Enter your credentials'
@@ -239,7 +239,7 @@ void main() {
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    for (var index = 4; index < moduleIndex('notifications'); index++) {
+    for (var index = 4; index < moduleIndex('delivery_success'); index++) {
       if (index == moduleIndex('order_details')) {
         await tester.ensureVisible(find.text('Go to Pickup').last);
         await tester.tap(find.text('Go to Pickup').last);
@@ -269,7 +269,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         next.id == 'dashboard'
-            ? find.byTooltip('Home')
+            ? find.byKey(const ValueKey(CaptainTab.home))
             : find.text(
                 next.id == 'order_details' ? 'Delivery Task' : next.title,
               ),
