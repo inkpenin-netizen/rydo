@@ -70,6 +70,9 @@ export function createApp(db: PrismaClient, config: Config) {
   if (config.DEMO_MODE === "true" && config.NODE_ENV === "production")
     throw new Error("Demo mode must not run in production");
   const app = express();
+  // Render puts one reverse proxy in front of the service. Trust only that
+  // hop so rate limiting uses the client IP without trusting arbitrary headers.
+  if (process.env.RENDER === "true") app.set("trust proxy", 1);
   const secure = config.NODE_ENV === "production";
   const cookie = {
     httpOnly: true,

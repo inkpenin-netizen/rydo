@@ -7,6 +7,7 @@ import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { firebaseAuth } from "./notifications/firebase.js";
 import { HttpError } from "./errors.js";
+import { errorCode, logEvent } from "./logger.js";
 import {
   authenticateCaptain,
   captainAudience,
@@ -69,6 +70,9 @@ export function captainAuthRoutes(
       identity = await verifyFirebase(body.idToken);
     } catch (error) {
       if (error instanceof HttpError) throw error;
+      logEvent("warn", "captain.firebase_verification_failed", {
+        code: errorCode(error),
+      });
       throw new HttpError(401, "Phone verification failed. Request a new OTP.");
     }
     if (
