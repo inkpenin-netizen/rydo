@@ -6,7 +6,17 @@ export class ApiError extends Error {
     super(message);
   }
 }
-const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
+export const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL?.trim() || "https://rydo-k9sq.onrender.com").replace(/\/+$/, "");
+const base = apiBaseUrl;
+export async function downloadCaptainDocument(captainId: string, documentId: string) {
+  const response = await fetch(`${base}/api/admin/captains/${encodeURIComponent(captainId)}/documents/${encodeURIComponent(documentId)}`, { credentials: "include", signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error("Could not download document. Sign in again or check your permissions.");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url; link.download = `captain-document.${response.headers.get("content-type")?.includes("pdf") ? "pdf" : "jpg"}`;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 let refresh: Promise<void> | undefined;
 export async function api<T>(
   path: string,

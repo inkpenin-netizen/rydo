@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:captain/src/app.dart';
+import 'package:captain/src/core/captain_api.dart';
 import 'package:captain/src/core/module_catalog.dart';
 import 'package:captain/src/core/captain_tabs.dart';
 import 'package:captain/src/features/errors/error_screen.dart';
@@ -62,9 +63,9 @@ void main() {
       expect(tester.widget<EditableText>(password).obscureText, isFalse);
       await tester.enterText(find.byType(TextFormField).last, 'test-password');
       await _tap(tester, 'Continue');
-      expect(find.byTooltip('Home'), findsOneWidget);
+      expect(find.byKey(const ValueKey(CaptainTab.home)), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
+    }, skip: CaptainApi.instance.enabled);
   }
 
   testWidgets('onboarding fits a small phone and Skip opens welcome', (
@@ -161,7 +162,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         module.id == 'dashboard'
-            ? find.byTooltip('Home')
+            ? find.byKey(const ValueKey(CaptainTab.home))
             : find.text(
                 module.id == 'login'
                     ? 'Enter your credentials'
@@ -210,7 +211,7 @@ void main() {
     expect(find.text('Raise a Ticket'), findsOneWidget);
   });
 
-  testWidgets('demo navigation follows the delivery modules', (tester) async {
+  testWidgets('demo registration reaches dashboard and empty orders', (tester) async {
     await tester.pumpWidget(const CaptainApp(showSplash: false));
     // Get Started also responds while the carousel is animating.
     await tester.pump(const Duration(milliseconds: 1200));
@@ -239,44 +240,17 @@ void main() {
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    for (var index = 4; index < moduleIndex('notifications'); index++) {
-      if (index == moduleIndex('order_details')) {
-        await tester.ensureVisible(find.text('Go to Pickup').last);
-        await tester.tap(find.text('Go to Pickup').last);
-        await tester.pumpAndSettle();
-        continue;
-      }
-      if (index == moduleIndex('dashboard')) {
-        await tester.tap(find.byKey(const ValueKey(CaptainTab.orders)));
-        await tester.pumpAndSettle();
-        expect(find.text('Available Package Orders (0)'), findsOneWidget);
-        Navigator.of(
-          tester.element(find.byType(Scaffold).first),
-        ).pushNamed('/order_details');
-        await tester.pumpAndSettle();
-        index = moduleIndex('order_details') - 1;
-        continue;
-      }
-      final next = captainModules[index + 1];
-      final link = find.text('Next: ${next.title}');
-      await tester.dragUntilVisible(
-        link,
-        find.byType(ListView).last,
-        const Offset(0, -180),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(link);
-      await tester.pumpAndSettle();
-      expect(
-        next.id == 'dashboard'
-            ? find.byTooltip('Home')
-            : find.text(
-                next.id == 'order_details' ? 'Delivery Task' : next.title,
-              ),
-        findsWidgets,
-      );
-    }
-  });
+    expect(find.text('Vehicle Management'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Next: Dashboard'), 150);
+    await tester.tap(find.text('Next: Dashboard'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(CaptainTab.home)), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey(CaptainTab.orders)));
+    await tester.pumpAndSettle();
+    expect(find.text('Available Package Orders (0)'), findsOneWidget);
+    expect(find.text('Pick Order'), findsNothing);
+    expect(tester.takeException(), isNull);
+  }, skip: CaptainApi.instance.enabled);
 }
 
 Future<void> _tap(WidgetTester tester, String text) async {

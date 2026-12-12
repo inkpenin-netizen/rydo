@@ -1,37 +1,43 @@
-# Captain app readiness review
+# Production readiness
 
-## Pickus administration work
+## Verification on 12 December 2026
 
-The local admin can now run an isolated, populated demo of the broader operational modules. See [demo admin guide](DEMO_ADMIN.md). Demo records and simulated actions do not resolve real integration or production launch blockers.
+The unified backend passed 22 tests against a disposable PostgreSQL database,
+including competing order acceptance, delivery lifecycle, shared admin views,
+support retries, and session revocation. All eight migrations applied to a fresh
+database and Prisma reported no schema difference. Admin production build,
+Chrome browser tests for the shared app pages and administration, Flutter static
+analysis, both Flutter widget-test modes, and Android release APK build passed.
+Production dependency audits reported zero known npm advisories at test time.
 
-A separate PostgreSQL-backed admin foundation and notification campaign implementation now exists in `backend` and `admin/admin-frontend`. This does not replace the Captain JSON API or resolve its launch blockers. Firebase, image storage and mobile integration remain pending. See [implementation status](IMPLEMENTATION_REPORT.md) and [implementation plan](IMPLEMENTATION_PLAN.md) for verified functionality and remaining scope.
+The Android APK is still signed with the debug key. No Android or iOS device was
+connected, so real Firebase SMS, camera/location permissions, APNs, and push
+delivery remain unverified. The Render database has not been migrated or tested
+with this version. Before a public release, use a production signing key, run
+the migrations on the intended database, deploy the backend and admin together,
+and complete a real-device registration, KYC, order, and admin approval smoke test.
 
-The Captain app is a working UI prototype with a local Express API. It is **not ready for production deployment**. The API deliberately refuses to start with `NODE_ENV=production` until the service integrations and data protections below exist.
+Current architecture: one Node/Express backend in backend with PostgreSQL, used
+by both Flutter Captain and the administration UI. The retired standalone Captain backend code has been removed. Follow backend/README.md for deployment and both additive
+20261212 migrations, including delivery tables. Both clients default to https://rydo-k9sq.onrender.com.
 
-## Verified locally
+Implemented: Firebase phone token verification, profile and credential storage,
+private KYC upload/admin review, vehicle/settings persistence, direct shared
+DeliveryOrder reads/actions, wallet/earnings, support, campaign inboxes, isolated
+admin and captain authentication, audit logging and logout session invalidation.
 
-- Flutter analysis and widget tests pass, including onboarding, all 24 module routes, and Google Maps destination validation.
-- Express API tests pass for sign-in, authorization, the full delivery transition sequence, earnings, captain data isolation, simultaneous acceptance, support tickets, and incident reports.
-- A web release build compiles from the Captain project. Release builds without `CAPTAIN_API_URL` open in demo mode; connecting a release build to an API requires an HTTPS URL.
-- The API correctly refuses to start with `NODE_ENV=production`.
-- An Android release APK builds locally with Flutter configured to use the JDK bundled with Android Studio (`flutter config --jdk-dir=D:/Androidstudio/jbr`). This verifies compilation, not production signing or device behavior.
+Before launch, complete production signing, real-device Firebase SMS/APNs and
+camera tests, managed database encryption/backups/restore checks, document/data
+retention review, operator/privacy details, deployment migration verification,
+monitoring and realistic load testing. Database-backed tests need an isolated
+test database; fixture-only HTTP tests do not establish database concurrency.
 
-## Launch blockers
+Live partner orders require enabled partner integration, pricing, routing and
+webhook configuration. Test/live records are separated by a server-controlled
+environment. Wallet credits are not a payout ledger and no withdrawals exist.
+SOS incidents are stored but no emergency dispatch is connected. Push delivery
+requires configured Firebase messaging and worker validation. Several secondary
+prototype screens remain; review every customer-facing flow before launch.
 
-| Area | Current state | Required before launch |
-| --- | --- | --- |
-| Sign-in | Development OTP is returned by the API; no SMS sender. Basic rate limits and seven-day sessions exist. | SMS provider, persistent OTP challenges, production abuse controls and session operations |
-| Delivery proof | API accepts a `proofType` value without verifying a customer OTP or signature | Customer-issued proof, verification, audit trail, dispute handling |
-| Orders | A sample order is created in the local JSON store. Order details and delivery success use accepted-order data; several other screens still show sample details. | Medical store and customer order creation, assignment, live data across every screen |
-| Storage | Single-process JSON file contains captain details and KYC IDs | Transactional database, encryption, backups, migrations, retention policy |
-| KYC | IDs are stored as plain metadata; no review or file verification | Secure document upload, reviewer workflow, status enforcement |
-| Navigation | Pickup and delivery can open Google Maps directions from an accepted order. The sample customer has no precise address; no in-app tracking exists. | Accurate coordinates or addresses on every order, location permission and tracking workflow |
-| Earnings and payouts | Earnings, history and wallet balance load API data; the balance is derived from delivered order fees, and no payouts exist. | Ledger, reconciled wallet, payout provider, tax/accounting rules |
-| Safety | SOS button has no emergency dispatch | Emergency contacts, escalation service, real-world operating procedure |
-| Support and notifications | Tickets can be stored; delivery and notification services are absent | Support operations, push notifications, escalation and monitoring |
-| Profile and account controls | Name, email, city, photo, notification preference, and development account deletion work. Photos live in the JSON store; deletion unlinks completed orders. | Secure media storage, data retention and export process, account recovery, operator-reviewed privacy policy and disclaimer |
-| Release | No production configuration or deployment pipeline | HTTPS endpoint, secrets, observability, mobile signing, device testing, release gates |
-
-## Current development setup
-
-Run `npm install && npm start` in `server/captain`, then run the Flutter app with `--dart-define=CAPTAIN_API_URL=<development API URL>`. Without that define, the Flutter app runs in demo mode with sample data. See the Captain and API READMEs for details.
+Historical JSON data is preserved and needs explicit verified identity
+reconciliation rather than automatic import into production.

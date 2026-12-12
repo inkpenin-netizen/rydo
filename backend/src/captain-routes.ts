@@ -1,0 +1,741 @@
+import { Router, type Request, type RequestHandler } from "express";
+import { Prisma, type CaptainAccount, type PrismaClient } from "@prisma/client";
+import { z } from "zod";
+import sharp from "sharp";
+import multer from "multer";
+import {
+  authenticateCaptain,
+  publicCaptainProfile,
+} from "./captain-identity.js";
+import { HttpError } from "./errors.js";
+import {
+  captainOrder,
+  getOrder,
+  listForCaptain,
+  move,
+} from "./delivery/service.js";
+import type { Environment } from "./delivery/config.js";
+
+const object = (value: Prisma.JsonValue) =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, Prisma.JsonValue>)
+    : {};
+const context = (c: CaptainAccount) => ({
+  id: c.id,
+  name: c.name,
+  phone: c.phone,
+  online: c.online,
+  vehicleNumber: String(object(c.vehicle).plate ?? ""),
+  kycApproved: object(c.kyc).status === "approved",
+});
+type CaptainRequest = Request & { captain: CaptainAccount };
+const owner = (req: Request) => (req as CaptainRequest).captain;
+const activeStates = [
+  "accepted",
+  "at_pickup",
+  "picked_up",
+  "at_delivery",
+  "return_requested",
+];
+const ticketView = ({
+  requestId,
+  ...value
+}: {
+  requestId: string | null;
+  [key: string]: unknown;
+}) => value;
+
+export async function prepareCaptainPhoto(value: unknown) {
+  if (value === null) return null;
+  const input = z
+    .string()
+    .max(350000)
+    .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/)
+    .parse(value);
+  try {
+    const photo = await sharp(Buffer.from(input.split(",")[1], "base64"), {
+      limitInputPixels: 12000000,
+      failOn: "error",
+    })
+      .rotate()
+      .resize(512, 512, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 75 })
+      .toBuffer();
+    if (photo.length > 256000) throw new Error();
+    return `data:image/jpeg;base64,${photo.toString("base64")}`;
+  } catch {
+    throw new HttpError(
+      400,
+      "Invalid profile photo. Use an image under 256 KB.",
+    );
+  }
+}
+
+export function captainRoutes(
+  db: PrismaClient,
+  secret: string,
+  environment: Environment = "live",
+) {
+  const r = Router();
+  r.use(async (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    (req as CaptainRequest).captain = await authenticateCaptain(
+      db,
+      secret,
+      req,
+    );
+    next();
+  });
+  const ownOrders = (req: Request) =>
+    db.deliveryOrder.findMany({
+      where: { environment, captainId: owner(req).id, status: "delivered" },
+      include: { quote: true },
+      orderBy: [{ deliveredAt: "desc" }, { id: "desc" }],
+    });
+  const feed = async (req: Request) => {
+    const c = owner(req);
+    const identity = await db.mobileAccount.findUnique({
+      where: { firebaseUid: c.firebaseUid },
+    });
+    if (!identity || !identity.active || identity.application !== "CAPTAIN")
+      return [];
+    const rows = await db.inAppNotification.findMany({
+      where: { accountId: identity.id },
+      include: { campaign: true },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map((n) => ({
+      id: n.id,
+      title: n.campaign.title,
+      body: n.campaign.description,
+      category: n.campaign.category.toLowerCase(),
+      destination: n.campaign.destination.toLowerCase(),
+      readAt: n.readAt,
+      createdAt: n.createdAt,
+    }));
+  };
+  r.get("/captain/me", (req, res) =>
+    res.json(publicCaptainProfile(owner(req))),
+  );
+  r.patch("/captain/me", async (req, res) => {
+    const data = z
+      .object({
+        name: z.string().trim().min(2).max(120).optional(),
+        email: z.union([z.email().max(254), z.literal("")]).optional(),
+        city: z.string().trim().min(1).max(120).optional(),
+        photoData: z.unknown().optional(),
+      })
+      .strict()
+      .parse(req.body);
+    const photoData =
+      data.photoData === undefined
+        ? undefined
+        : await prepareCaptainPhoto(data.photoData);
+    const updated = await db.$transaction(async (tx) => {
+      const c = await tx.captainAccount.update({
+        where: { id: owner(req).id },
+        data: { ...data, photoData },
+      });
+      await tx.mobileAccount.updateMany({
+        where: { firebaseUid: c.firebaseUid, application: "CAPTAIN" },
+        data: { city: c.city },
+      });
+      return c;
+    });
+    res.json(publicCaptainProfile(updated));
+  });
+  r.post("/auth/logout", async (req, res) => {
+    await db.$transaction(async (tx) => {
+      await tx.captainAccount.update({
+        where: { id: owner(req).id },
+        data: { sessionVersion: { increment: 1 }, online: false },
+      });
+      await tx.mobileAccount.updateMany({
+        where: { firebaseUid: owner(req).firebaseUid, application: "CAPTAIN" },
+        data: { availability: "OFFLINE" },
+      });
+    });
+    res.json({ ok: true });
+  });
+  r.delete("/captain/me", async (req, res) => {
+    const c = owner(req);
+    await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${c.id} FOR UPDATE`;
+      const active = await tx.deliveryOrder.findFirst({
+        where: {
+          captainId: c.id,
+          OR: [
+            { status: { in: activeStates } },
+            { status: "failed", pickupAt: { not: null } },
+          ],
+        },
+      });
+      if (active)
+        throw new HttpError(
+          409,
+          "Finish or resolve your active delivery before deleting your account",
+        );
+      await tx.captainAccount.update({
+        where: { id: c.id },
+        data: {
+          active: false,
+          online: false,
+          sessionVersion: { increment: 1 },
+          name: "Deleted account",
+          email: "",
+          city: "",
+          phone: `deleted:${c.id}`,
+          username: null,
+          passwordHash: null,
+          photoData: null,
+          kyc: {},
+          vehicle: {},
+        },
+      });
+      await tx.mobileAccount.updateMany({
+        where: { firebaseUid: c.firebaseUid, application: "CAPTAIN" },
+        data: { active: false, availability: "OFFLINE" },
+      });
+      await tx.captainDocument.deleteMany({ where: { captainId: c.id } });
+      await tx.captainSupportTicket.deleteMany({ where: { captainId: c.id } });
+      await tx.captainIncident.deleteMany({ where: { captainId: c.id } });
+    });
+    res.json({ deleted: true });
+  });
+  r.patch("/captain/availability", async (req, res) => {
+    const data = z.object({ online: z.boolean() }).strict().parse(req.body);
+    await db.$transaction(async (tx) => {
+      await tx.captainAccount.update({ where: { id: owner(req).id }, data });
+      await tx.mobileAccount.updateMany({
+        where: { firebaseUid: owner(req).firebaseUid, application: "CAPTAIN" },
+        data: { availability: data.online ? "ONLINE" : "OFFLINE" },
+      });
+    });
+    res.json(data);
+  });
+  r.put("/captain/vehicle", async (req, res) => {
+    const vehicle = z
+      .object({
+        plate: z.string().trim().min(1).max(30),
+        model: z.string().trim().min(1).max(120),
+        type: z.string().trim().min(1).max(40),
+      })
+      .strict()
+      .parse(req.body);
+    await db.$transaction(async (tx) => {
+      await tx.captainAccount.update({
+        where: { id: owner(req).id },
+        data: {
+          vehicle,
+          kyc: { ...object(owner(req).kyc), status: "submitted" },
+        },
+      });
+      await tx.mobileAccount.updateMany({
+        where: { firebaseUid: owner(req).firebaseUid, application: "CAPTAIN" },
+        data: { vehicle: vehicle.type, kycStatus: "SUBMITTED" },
+      });
+    });
+    res.json(vehicle);
+  });
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 1 },
+  });
+  r.post("/captain/documents", upload.single("file"), async (req, res) => {
+    const kind = z
+      .enum(["identity", "licence", "vehicle_rc", "selfie"])
+      .parse(req.body.kind);
+    if (!req.file?.buffer.length)
+      throw new HttpError(400, "Choose a document under 5 MB");
+    let content = req.file.buffer,
+      mimeType = "application/pdf";
+    if (content.subarray(0, 5).toString() !== "%PDF-" || kind === "selfie") {
+      try {
+        content = await sharp(content, {
+          limitInputPixels: 16000000,
+          failOn: "error",
+        })
+          .rotate()
+          .resize(1800, 1800, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 80 })
+          .toBuffer();
+        mimeType = "image/jpeg";
+      } catch {
+        throw new HttpError(
+          400,
+          "Use a valid JPEG, PNG or PDF document; selfies must be images",
+        );
+      }
+    }
+    const document = await db.captainDocument.create({
+      data: {
+        captainId: owner(req).id,
+        kind,
+        mimeType,
+        content: Uint8Array.from(content),
+      },
+      select: { id: true, kind: true },
+    });
+    res.status(201).json(document);
+  });
+  r.put("/captain/kyc", async (req, res) => {
+    const body = z
+      .object({
+        identityId: z.uuid(),
+        licenceId: z.uuid(),
+        vehicleRcId: z.uuid(),
+        selfieId: z.uuid(),
+      })
+      .strict()
+      .parse(req.body);
+    const references = {
+      identityId: "identity",
+      licenceId: "licence",
+      vehicleRcId: "vehicle_rc",
+      selfieId: "selfie",
+    };
+    for (const [field, kind] of Object.entries(references)) {
+      if (
+        !(await db.captainDocument.findFirst({
+          where: {
+            id: body[field as keyof typeof body],
+            captainId: owner(req).id,
+            kind,
+          },
+        }))
+      )
+        throw new HttpError(
+          400,
+          "Upload all required documents for this account first",
+        );
+    }
+    const kyc = { ...body, status: "submitted" };
+    await db.$transaction(async (tx) => {
+      await tx.captainAccount.update({
+        where: { id: owner(req).id },
+        data: { kyc },
+      });
+      await tx.mobileAccount.updateMany({
+        where: { firebaseUid: owner(req).firebaseUid, application: "CAPTAIN" },
+        data: { kycStatus: "SUBMITTED" },
+      });
+    });
+    res.json(kyc);
+  });
+  r.get("/captain/settings", (req, res) => res.json(owner(req).settings));
+  r.patch("/captain/settings", async (req, res) => {
+    const body = z
+      .object({
+        language: z.string().trim().min(1).max(40).optional(),
+        notifications: z.boolean().optional(),
+        navigationApp: z.string().trim().min(1).max(40).optional(),
+      })
+      .strict()
+      .parse(req.body);
+    const c = await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${owner(req).id} FOR UPDATE`;
+      const current = await tx.captainAccount.findUniqueOrThrow({
+        where: { id: owner(req).id },
+      });
+      return tx.captainAccount.update({
+        where: { id: current.id },
+        data: { settings: { ...object(current.settings), ...body } },
+      });
+    });
+    res.json(c.settings);
+  });
+  r.get("/orders", async (req, res) => {
+    const status = z.string().max(40).optional().parse(req.query.status);
+    const rows = await listForCaptain(db, environment, context(owner(req)));
+    res.json(
+      rows.filter((o) => !status || o.status === status).map(captainOrder),
+    );
+  });
+  r.get("/orders/:id", async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const rows = await listForCaptain(db, environment, context(owner(req)));
+    const order = rows.find((o) => o.id === id);
+    if (!order) throw new HttpError(404, "Order not found");
+    res.json(captainOrder(order));
+  });
+  r.post("/orders/:id/actions/:action", async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    res.json(
+      captainOrder(
+        await move(db, environment, context(owner(req)), id, {
+          ...req.body,
+          action: req.params.action,
+        }),
+      ),
+    );
+  });
+  r.get("/dashboard", async (req, res) => {
+    const orders = await listForCaptain(db, environment, context(owner(req)));
+    const own = orders.filter((o) => o.captainId === owner(req).id);
+    const delivered = own.filter((o) => o.status === "delivered");
+    res.json({
+      online: owner(req).online,
+      newOrders: orders.filter((o) => o.status === "requested").length,
+      inProgress: own.filter(
+        (o) =>
+          activeStates.includes(o.status) ||
+          (o.status === "failed" && o.pickupAt),
+      ).length,
+      deliveries: delivered.length,
+      earnings:
+        delivered.reduce((sum, o) => sum + o.quote.captainFeePaise, 0) / 100,
+    });
+  });
+  r.get("/earnings", async (req, res) => {
+    const orders = await ownOrders(req);
+    res.json({
+      deliveries: orders.length,
+      total: orders.reduce((sum, o) => sum + o.quote.captainFeePaise, 0) / 100,
+      orders: orders.map((o) => ({
+        id: o.id,
+        fee: o.quote.captainFeePaise / 100,
+      })),
+    });
+  });
+  const transaction = (o: Awaited<ReturnType<typeof ownOrders>>[number]) => ({
+    id: o.id,
+    orderId: o.id,
+    type: "delivery_earnings",
+    status: "posted",
+    amountPaise: o.quote.captainFeePaise,
+    postedAt: o.deliveredAt?.toISOString() ?? null,
+    month: o.deliveredAt
+      ? new Date(o.deliveredAt.getTime() + 330 * 60000)
+          .toISOString()
+          .slice(0, 7)
+      : "undated",
+  });
+  r.get("/wallet", async (req, res) => {
+    const credits = (await ownOrders(req)).map(transaction);
+    const total = credits.reduce((sum, t) => sum + t.amountPaise, 0);
+    const months = new Map<
+      string,
+      { month: string; earnedPaise: number; count: number }
+    >();
+    for (const c of credits) {
+      const row = months.get(c.month) ?? {
+        month: c.month,
+        earnedPaise: 0,
+        count: 0,
+      };
+      row.earnedPaise += c.amountPaise;
+      row.count++;
+      months.set(c.month, row);
+    }
+    res.json({
+      balance: total / 100,
+      currency: "INR",
+      payouts: [],
+      balancePaise: total,
+      totalEarnedPaise: total,
+      payoutAvailable: false,
+      withdrawablePaise: 0,
+      months: [...months.values()].sort((a, b) =>
+        b.month.localeCompare(a.month),
+      ),
+    });
+  });
+  r.get("/wallet/transactions", async (req, res) => {
+    const rows = (await ownOrders(req)).map(transaction);
+    if (req.query.id) {
+      const id = z.uuid().parse(req.query.id);
+      const row = rows.find((r) => r.id === id);
+      if (!row) throw new HttpError(404, "Transaction not found");
+      res.json(row);
+      return;
+    }
+    const month = z
+      .string()
+      .regex(/^(\d{4}-(0[1-9]|1[0-2])|undated)$/)
+      .parse(req.query.month);
+    const after = z.uuid().optional().parse(req.query.after);
+    const filtered = rows.filter((r) => r.month === month);
+    const start = after ? filtered.findIndex((r) => r.id === after) + 1 : 0;
+    if (after && start === 0)
+      throw new HttpError(400, "Invalid transaction cursor");
+    const items = filtered.slice(start, start + 20);
+    res.json({
+      items,
+      nextCursor:
+        start + items.length < filtered.length ? items.at(-1)?.id : null,
+    });
+  });
+  r.get("/notifications", async (req, res) => {
+    const rows = await feed(req);
+    res.json(
+      req.query.summary === "1"
+        ? { unreadCount: rows.filter((n) => !n.readAt).length }
+        : rows,
+    );
+  });
+  const read = async (req: Request, id?: string) => {
+    const account = await db.mobileAccount.findUnique({
+      where: { firebaseUid: owner(req).firebaseUid },
+    });
+    if (id && !(await feed(req)).some((n) => n.id === id))
+      throw new HttpError(404, "Notification not found");
+    if (account?.active && account.application === "CAPTAIN")
+      await db.inAppNotification.updateMany({
+        where: { accountId: account.id, readAt: null, ...(id ? { id } : {}) },
+        data: { readAt: new Date() },
+      });
+    const rows = await feed(req);
+    return {
+      unreadCount: rows.filter((n) => !n.readAt).length,
+      notifications: rows,
+    };
+  };
+  r.patch("/notifications/read-all", async (req, res) =>
+    res.json(await read(req)),
+  );
+  r.patch("/notifications/:id/read", async (req, res) =>
+    res.json(await read(req, z.uuid().parse(req.params.id))),
+  );
+  r.get("/support/tickets", async (req, res) =>
+    res.json(
+      (
+        await db.captainSupportTicket.findMany({
+          where: { captainId: owner(req).id },
+          orderBy: { createdAt: "desc" },
+        })
+      ).map(ticketView),
+    ),
+  );
+  r.post("/support/tickets", async (req, res) => {
+    const body = z
+      .object({
+        subject: z.string().trim().min(1).max(120),
+        message: z.string().trim().min(1).max(2000),
+        category: z
+          .enum([
+            "orders",
+            "wallet",
+            "bank",
+            "kyc",
+            "account",
+            "gps",
+            "app",
+            "other",
+          ])
+          .optional(),
+        orderId: z.uuid().optional(),
+        requestId: z
+          .string()
+          .regex(/^[a-f0-9]{32}$/)
+          .optional(),
+      })
+      .strict()
+      .parse(req.body);
+    if (body.orderId) {
+      const order = await getOrder(db, environment, body.orderId);
+      if (order.captainId !== owner(req).id)
+        throw new HttpError(404, "Order not found");
+    }
+    const data = { ...body, captainId: owner(req).id };
+    const ticket = body.requestId
+      ? await db.captainSupportTicket.upsert({
+          where: {
+            captainId_requestId: {
+              captainId: data.captainId,
+              requestId: body.requestId,
+            },
+          },
+          create: data,
+          update: {},
+        }).catch(async (error: unknown) => {
+          // Concurrent retries can race in Prisma's emulated upsert. Read the
+          // winning row and apply the same payload check below.
+          if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+            const existing = await db.captainSupportTicket.findUnique({
+              where: { captainId_requestId: { captainId: data.captainId, requestId: body.requestId! } },
+            });
+            if (existing) return existing;
+          }
+          throw error;
+        })
+      : await db.captainSupportTicket.create({ data });
+    if (
+      ["subject", "message", "category", "orderId"].some(
+        (key) =>
+          ((ticket as any)[key] ?? null) !== ((body as any)[key] ?? null),
+      )
+    )
+      throw new HttpError(409, "Ticket request identifier is already in use");
+    res.status(201).json(ticketView(ticket));
+  });
+  r.post("/safety/incidents", async (req, res) => {
+    const body = z
+      .object({ description: z.string().trim().min(1).max(2000) })
+      .strict()
+      .parse(req.body);
+    res.status(201).json(
+      await db.captainIncident.create({
+        data: { captainId: owner(req).id, ...body },
+      }),
+    );
+  });
+  r.use((_req, _res, next) => next(new HttpError(404, "Route not found")));
+  return r;
+}
+
+export function captainAdminRoutes(
+  db: PrismaClient,
+  permission: (p: string) => RequestHandler,
+) {
+  const r = Router();
+  r.get(
+    "/captains/:id/documents/:documentId",
+    permission("captains.manage"),
+    async (req, res) => {
+      const captainId = z.uuid().parse(req.params.id),
+        id = z.uuid().parse(req.params.documentId);
+      const document = await db.captainDocument.findFirst({
+        where: { id, captainId },
+      });
+      if (!document) throw new HttpError(404, "Document not found");
+      res
+        .set({
+          "Cache-Control": "private, no-store",
+          "Content-Disposition": `attachment; filename="${document.kind}.${document.mimeType === "application/pdf" ? "pdf" : "jpg"}"`,
+        })
+        .type(document.mimeType)
+        .send(Buffer.from(document.content));
+    },
+  );
+  r.get("/captains", permission("captains.view"), async (req, res) => {
+    const page = z.coerce
+      .number()
+      .int()
+      .min(1)
+      .default(1)
+      .parse(req.query.page);
+    const [rows, total] = await Promise.all([
+      db.captainAccount.findMany({
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * 50,
+        take: 50,
+      }),
+      db.captainAccount.count(),
+    ]);
+    res.json({
+      rows: rows.map((c) => ({ ...publicCaptainProfile(c), active: c.active })),
+      total,
+      page,
+    });
+  });
+  r.patch("/captains/:id", permission("captains.manage"), async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const body = z
+      .object({
+        active: z.boolean().optional(),
+        kycStatus: z.enum(["approved", "rejected"]).optional(),
+      })
+      .strict()
+      .parse(req.body);
+    const saved = await db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${id} FOR UPDATE`;
+      const c = await tx.captainAccount.findUnique({ where: { id } });
+      if (!c) throw new HttpError(404, "Captain not found");
+      const kyc = object(c.kyc);
+      if (body.kycStatus === "approved") {
+        if (!object(c.vehicle).plate)
+          throw new HttpError(
+            409,
+            "Vehicle details are required before approving",
+          );
+        for (const [field, kind] of Object.entries({
+          identityId: "identity",
+          licenceId: "licence",
+          vehicleRcId: "vehicle_rc",
+          selfieId: "selfie",
+        })) {
+          if (
+            typeof kyc[field] !== "string" ||
+            !(await tx.captainDocument.findFirst({
+              where: { id: kyc[field] as string, captainId: id, kind },
+            }))
+          )
+            throw new HttpError(
+              409,
+              "Review all four uploaded documents before approving",
+            );
+        }
+      }
+      const updated = await tx.captainAccount.update({
+        where: { id },
+        data: {
+          active: body.active,
+          ...(body.active === false
+            ? { online: false, sessionVersion: { increment: 1 } }
+            : {}),
+          ...(body.kycStatus
+            ? { kyc: { ...kyc, status: body.kycStatus } }
+            : {}),
+        },
+      });
+      await tx.mobileAccount.updateMany({
+        where: { firebaseUid: c.firebaseUid, application: "CAPTAIN" },
+        data: {
+          active: body.active,
+          ...(body.kycStatus
+            ? { kycStatus: body.kycStatus.toUpperCase() }
+            : {}),
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: (req as Request & { identity: { id: string } }).identity.id,
+          action: "captain.updated",
+          resourceId: id,
+          details: body,
+        },
+      });
+      return updated;
+    });
+    res.json({ ...publicCaptainProfile(saved), active: saved.active });
+  });
+  r.get("/captain-support", permission("support.view"), async (_req, res) =>
+    res.json(
+      await db.captainSupportTicket.findMany({
+        take: 100,
+        orderBy: { createdAt: "desc" },
+      }),
+    ),
+  );
+  r.patch(
+    "/captain-support/:id",
+    permission("support.manage"),
+    async (req, res) => {
+      const id = z.uuid().parse(req.params.id);
+      const body = z
+        .object({
+          status: z.enum(["open", "in_progress", "resolved", "closed"]),
+        })
+        .strict()
+        .parse(req.body);
+      const saved = await db.$transaction(async (tx) => {
+        const ticket = await tx.captainSupportTicket.update({
+          where: { id },
+          data: body,
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: (req as Request & { identity: { id: string } }).identity
+              .id,
+            action: "captain.support_updated",
+            resourceId: id,
+            details: body,
+          },
+        });
+        return ticket;
+      });
+      res.json(saved);
+    },
+  );
+  return r;
+}

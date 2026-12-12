@@ -262,8 +262,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
         setState(() => _unreadNotifications = count);
       }
     } catch (_) {
-      if (mounted && api.token == null)
+      if (mounted && api.token == null) {
         setState(() => _unreadNotifications = 0);
+      }
     } finally {
       _checkingNotifications = false;
     }
@@ -897,26 +898,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Confirm Delivery',
         'Verify with customer',
       ),
-      _field('Customer OTP', '4 digit code', otp, TextInputType.number),
-      const Center(
-        child: CaptainText('or', style: TextStyle(color: AppPalette.navy)),
-      ),
-      _card(
-        const SizedBox(
-          height: 100,
-          child: Center(
-            child: CaptainText(
-              'Customer signature',
-              style: TextStyle(color: AppPalette.navy),
-            ),
-          ),
-        ),
-      ),
+      const CaptainText('Take a clear photo of the delivered package.'),
       photoCapture(),
       _button(
         'Complete Delivery',
         () => confirmWithPhoto('delivered', 'delivery_success', {
-          'proofType': 'otp',
+          'proofType': 'photo',
         }),
       ),
       _outline('Unable to Deliver', () => go('failed_delivery')),
@@ -942,12 +929,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Delivery Failed?',
         'Select a reason',
       ),
-      for (final reason in [
-        'Customer not available',
-        'Incorrect address',
-        'Customer rejected order',
-        'Other',
-      ])
+      for (final reason in ['Customer not reachable'])
         _tile(
           reason,
           '',
@@ -961,7 +943,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
         () => selected.isEmpty
             ? message('Select a reason first')
             : runApi(() async {
-                await api.orderAction('failed', {'reason': selected});
+                await api.orderAction('failed', {
+                  'reason': 'customer_not_reachable',
+                });
                 await api.orderAction('return_requested');
                 if (mounted) message('Return request recorded');
               }),

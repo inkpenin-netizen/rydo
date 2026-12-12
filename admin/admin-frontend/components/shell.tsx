@@ -118,6 +118,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   const allowed = (p: string) => !p || me.data!.permissions.includes(p);
   const liveLinks = [
+    { href: "/captains", label: "App captains", icon: Users, permission: "captains.view", group: "Operations" },
+    { href: "/delivery", label: "App deliveries", icon: Package, permission: "delivery.view", group: "Operations" },
+    { href: "/captain-support", label: "App support", icon: Headphones, permission: "support.view", group: "Operations" },
     { href: "/splash", label: "Splash video", icon: FileText, permission: "app-content.view", group: "Application" },
     {
       href: "/",

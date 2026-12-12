@@ -4,6 +4,8 @@ const schema = z.object({
   DATABASE_URL: z.string().startsWith("postgresql://"),
   JWT_SECRET: z.string().min(32),
   ADMIN_ORIGIN: z.url(),
+  CAPTAIN_DELIVERY_ENVIRONMENT: z.enum(["test", "live"]).default("live"),
+  MOBILE_ORIGIN: z.url().optional(),
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),

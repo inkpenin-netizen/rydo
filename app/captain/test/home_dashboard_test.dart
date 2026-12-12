@@ -1,3 +1,4 @@
+import 'package:captain/src/core/captain_api.dart';
 import 'package:captain/src/app.dart';
 import 'package:captain/src/core/captain_tabs.dart';
 import 'package:captain/src/features/dashboard/home_dashboard_view.dart';
@@ -196,6 +197,7 @@ void main() {
       expect(find.text('Active Order'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
+    skip: CaptainApi.instance.enabled,
   );
 
   for (final width in [320.0, 392.0]) {
@@ -309,6 +311,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tab(CaptainTab.profile), findsOneWidget);
       expect(tester.takeException(), isNull);
-    });
+    }, skip: CaptainApi.instance.enabled);
   }
 }

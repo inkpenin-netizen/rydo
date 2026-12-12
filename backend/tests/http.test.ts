@@ -40,6 +40,10 @@ test("HTTP rejects cross-origin cookie mutations and unauthenticated admin acces
       body: "{}",
     });
     assert.equal(csrf.status, 403);
+    const captain = await fetch(`${base}/api/v1/auth/firebase`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+    });
+    assert.equal(captain.status, 400);
     const unauthenticated = await fetch(`${base}/api/admins`);
     assert.equal(unauthenticated.status, 401);
     const mobile = await fetch(`${base}/api/captains/notifications`);

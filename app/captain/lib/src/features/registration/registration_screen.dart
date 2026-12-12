@@ -171,6 +171,14 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     : context.tr('Enter a valid mobile number'),
               ),
               if (_verifiedPhone == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text(
+                    'By requesting a code, you agree to phone verification by Google Firebase. SMS rates may apply.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              if (_verifiedPhone == null)
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton(

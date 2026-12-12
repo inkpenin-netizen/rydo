@@ -52,6 +52,7 @@ test("demo dashboard, every module, pricing, persistence, search and mobile navi
     path: "test-results/demo-dashboard-desktop.png",
     fullPage: true,
   });
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByLabel("Analytics city").selectOption("Chennai");
   await expect(page.getByLabel("Analytics city")).toHaveValue("Chennai");
   await page.getByLabel("Global search").fill("CPT-1001");
@@ -131,7 +132,8 @@ test("demo dashboard, every module, pricing, persistence, search and mobile navi
     page.getByText("We are reviewing your fictional ticket.", { exact: true }),
   ).toBeVisible();
   await page.goto("/demo/orders");
-  await page.getByLabel("Filter status").selectOption("NEW");
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
+  await page.locator(".filter-options select").nth(1).selectOption("NEW");
   await expect(page.locator("tbody tr").first()).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export CSV" }).click();

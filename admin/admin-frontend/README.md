@@ -1,8 +1,14 @@
 # Pickus administration UI
 
+Uses the same backend as the Captain app. Set NEXT_PUBLIC_API_URL to
+https://rydo-k9sq.onrender.com (or http://localhost:4100 for local development).
+App captains, App deliveries and App support show actual PostgreSQL records;
+Demo workspace pages remain separate synthetic data. Apply backend migrations
+and grant captains/support permissions to non-Super Admin roles as required.
+
 Next.js App Router, strict TypeScript, Tailwind, React Hook Form, TanStack Query/Table and Lucide. Uses the Pickus white/cyan/mint/deep-blue palette and responsive navigation.
 
-1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL` to your API origin (default `http://localhost:4100`). This is a public URL, never a secret.
+1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL` to your API origin (default `https://rydo-k9sq.onrender.com`, shared with Captain). For local development use `http://localhost:4100`. This URL is baked in at build time; rebuild the admin after changing it. This is a public URL, never a secret.
 2. Run `npm ci` and `npm run dev`.
 3. Visit `http://localhost:3000/login` and use the Super Admin created by the backend bootstrap command.
 

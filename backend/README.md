@@ -1,6 +1,69 @@
 # Pickus API
 
-This is an **incomplete administration foundation**, separate from `server/captain`. Do not replace the existing mobile API with this service. See `../IMPLEMENTATION_PLAN.md` and `../IMPLEMENTATION_REPORT.md` for implemented and pending scope.
+## One backend for app and admin
+
+Run only this service. It serves the Captain app at /api/v1, the administration
+API at /api, and public splash configuration at /api/public, using one PostgreSQL
+database. The retired standalone server code has been removed; this is the only backend.
+Both clients default to https://rydo-k9sq.onrender.com.
+
+Captain authentication uses Firebase phone verification and isolated bearer
+sessions. Admin authentication uses existing cookies, origin checks and role
+permissions. Sharing a backend does not grant captains administrator access.
+Captain accounts, private KYC documents, vehicle/settings, support and safety
+records are stored in PostgreSQL. Orders and earnings use the same DeliveryOrder
+records that administrators and partner bookings use. Notification inboxes use
+the existing MobileAccount/campaign tables, linked by the verified Firebase UID.
+
+### Deploy the consolidation
+
+1. Run npm run db:generate, npm run db:migrate, then npm run build in backend.
+   Apply 202612120001_captain_auth, 202612120002_unified_captain, and 202612120003_delivery_tables. The final migration creates the shared delivery tables.
+2. On Render keep Root Directory backend, Build Command npm run build:render,
+   Start Command npm start, and configure the existing DATABASE_URL and JWT_SECRET.
+3. Set FIREBASE_AUTH_ENABLED=true, FIREBASE_PROJECT_ID=pickus-e9a85, and supply
+   Firebase Admin credentials as a Render Secret File. Point
+   GOOGLE_APPLICATION_CREDENTIALS to /etc/secrets/<your-file>.json.
+4. Set ADMIN_ORIGIN to the exact dashboard origin. Set NEXT_PUBLIC_API_URL in
+   the admin frontend to this same API URL. Host dashboard and API on same-site
+   domains for the existing strict cookie authentication. Set MOBILE_ORIGIN only
+   for an exact Flutter web origin; native Android/iOS do not need an Origin.
+5. Set CAPTAIN_DELIVERY_ENVIRONMENT=live for real orders. An isolated test
+   deployment may use test; the phone cannot select this environment. Configure
+   delivery pricing, partner keys, DELIVERY_PUBLIC_URL and DELIVERY_LINK_SECRET
+   as documented by the delivery module. Run the delivery webhook worker when
+   partner event delivery is needed; it uses this same backend/database.
+6. Rebuild/install the Captain app. CAPTAIN_API_URL is its single backend URL;
+   splash video uses that same URL. Remove CAPTAIN_SERVICE_URL and ADMIN_API_URL.
+
+Admin App captains, App deliveries and App support pages show actual app data.
+Super Admin has access automatically; grant captains.view/captains.manage and
+support.view/support.manage to other roles as needed. KYC approval requires all
+four private uploaded documents plus vehicle details. A client cannot approve
+itself. Live order acceptance requires approval, online status and a vehicle.
+KYC documents are authenticated downloads, never public media URLs. Back up and
+protect the database and apply your reviewed retention requirements to these files.
+
+Logout invalidates all captain sessions using a database session version.
+Account deletion refuses unresolved deliveries and removes private documents,
+profile details, tickets and incidents while retaining disabled audit identity
+and historical order records. Payouts and emergency dispatch are not implemented;
+wallet earnings are delivered-order credits and are not withdrawable funds.
+
+### Existing prototype data
+
+The old captain.json data is backed up in .local/legacy-captain-data-* at the repository root (ignored by Git). Its sample accounts,
+passwords and orders are not silently imported into production. Existing users
+must verify their phone in Firebase and register against the unified API; any
+historical-data import requires explicit identity reconciliation. Existing
+PostgreSQL delivery and admin records are retained by the additive migrations.
+
+### Firebase device setup
+
+Test numbers use the verification code configured in Firebase; no test codes are
+hardcoded. Ten-digit phone input defaults to +91. Set APNs and Push Notifications
+for iOS; the reCAPTCHA return scheme/background modes are included. Flutter web
+also needs Firebase web initialization and an authorized Firebase web domain.
 
 ## Local setup
 
@@ -88,6 +151,6 @@ publishing. Old uploads remain available for rollback.
 - `POST /api/admin/splash/upload`: multipart `video` file; upload without publishing.
 - `PUT /api/admin/splash`: `{ "videoId": "uploaded UUID" }`, or null to restore the asset.
 
-Build the Captain app with `--dart-define=ADMIN_API_URL=https://your-admin-api`
+Build the Captain app with `--dart-define=CAPTAIN_API_URL=https://your-api`
 pointing to this backend. The app uses a two-second configuration timeout and
 falls back to its bundled video if configuration or playback is unavailable.

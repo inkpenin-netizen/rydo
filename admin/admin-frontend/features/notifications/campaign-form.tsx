@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { Bell, ImagePlus, X } from "lucide-react";
-import { api, type Admin } from "../../lib/api";
+import { api, apiBaseUrl, type Admin } from "../../lib/api";
 import { ErrorMessage } from "../../components/shell";
 export type Media = {
   id: string;
@@ -183,7 +183,7 @@ export function CampaignForm({
     data.append("image", file);
     xhr.open(
       "POST",
-      `${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100"}/api/admin/notifications/upload-image`,
+      `${apiBaseUrl}/api/admin/notifications/upload-image`,
     );
     xhr.withCredentials = true;
     xhr.timeout = 30000;

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
+import 'package:firebase_auth/firebase_auth.dart';
+import 'firebase_phone_auth.dart';
 
 class CaptainApiException implements Exception {
   const CaptainApiException(
@@ -20,7 +22,11 @@ class CaptainApi {
   CaptainApi._();
 
   static final instance = CaptainApi._();
-  static const baseUrl = String.fromEnvironment('CAPTAIN_API_URL');
+  final _phoneAuth = FirebasePhoneAuth();
+  static const baseUrl = String.fromEnvironment(
+    'CAPTAIN_API_URL',
+    defaultValue: 'https://rydo-k9sq.onrender.com',
+  );
 
   String? token;
   String? currentOrderId;
@@ -74,8 +80,48 @@ class CaptainApi {
   }
 
   Future<String?> sendOtp(String phone) async {
-    final result = await request('POST', '/auth/otp/request', {'phone': phone});
-    return result?['devOtp'] as String?;
+    if (!enabled) return null;
+    try {
+      await _phoneAuth.sendCode(phone);
+      return null;
+    } on FirebaseAuthException catch (error) {
+      throw CaptainApiException(
+        error.message ?? 'Could not send OTP. Try again.',
+      );
+    }
+  }
+
+  Future<String> uploadKycDocument(
+    String kind,
+    List<int> bytes,
+    String filename,
+  ) async {
+    if (bytes.isEmpty || bytes.length > 5 * 1024 * 1024) {
+      throw const CaptainApiException('Choose a valid file smaller than 5 MB.');
+    }
+    final upload =
+        http.MultipartRequest(
+            'POST',
+            Uri.parse('$baseUrl/api/v1/captain/documents'),
+          )
+          ..headers['authorization'] = 'Bearer $token'
+          ..fields['kind'] = kind
+          ..files.add(
+            http.MultipartFile.fromBytes('file', bytes, filename: filename),
+          );
+    final client = http.Client();
+    try {
+      final response = await http.Response.fromStream(
+        await client.send(upload),
+      ).timeout(const Duration(seconds: 60));
+      final body = jsonDecode(response.body);
+      if (response.statusCode >= 400) {
+        throw CaptainApiException(body['error'] ?? 'Document upload failed');
+      }
+      return body['id'] as String;
+    } finally {
+      client.close();
+    }
   }
 
   Future<void> verifyOtp(
@@ -83,10 +129,16 @@ class CaptainApi {
     String code, {
     bool existingOnly = false,
   }) async {
-    final result = await request('POST', '/auth/otp/verify', {
-      'phone': phone,
-      'code': code,
-      if (existingOnly) 'existingOnly': true,
+    if (!enabled) return;
+    final String idToken;
+    try {
+      idToken = await _phoneAuth.verifyCode(phone, code);
+    } on FirebaseAuthException catch (error) {
+      throw CaptainApiException(error.message ?? 'Invalid OTP. Try again.');
+    }
+    final result = await request('POST', '/auth/firebase', {
+      'idToken': idToken,
+      'existingOnly': existingOnly,
     });
     token = result?['token'] as String?;
     currentOrderId = null;

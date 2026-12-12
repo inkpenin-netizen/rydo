@@ -70,7 +70,7 @@ export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) =>
   const r = Router();
   r.get('/', permission('delivery.view'), async (_req, res) => {
     const [pricing, orders, pending, failed] = await Promise.all([
-      db.deliveryPricing.findMany(), db.deliveryOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, externalOrderId: true, environment: true, status: true, failureReason: true, createdAt: true } }),
+      db.deliveryPricing.findMany(), db.deliveryOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, externalOrderId: true, environment: true, captainId: true, status: true, failureReason: true, createdAt: true } }),
       db.deliveryEvent.count({ where: { deliveredAt: null } }), db.deliveryEvent.count({ where: { deliveredAt: null, attempts: { gt: 0 } } }),
     ]);
     const readiness = ['test', 'live'].map(env => { let webhookReady = false; try { partnerConfig(env as Environment); webhookReady = true; } catch {} return { environment: env, webhookReady }; });

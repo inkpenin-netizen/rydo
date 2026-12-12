@@ -68,6 +68,13 @@ class _PhoneVerificationScreenState extends State<PhoneVerificationScreen> {
   Widget build(BuildContext context) => WelcomeLayout(
     children: [
       const WelcomeTitle('Verify your number'),
+      const Padding(
+        padding: EdgeInsets.only(bottom: 12),
+        child: Text(
+          'By requesting a code, you agree to phone verification by Google Firebase. SMS rates may apply.',
+          style: TextStyle(fontSize: 12),
+        ),
+      ),
       AutofillGroup(
         child: Form(
           key: _form,

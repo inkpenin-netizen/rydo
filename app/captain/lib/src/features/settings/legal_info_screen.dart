@@ -25,7 +25,7 @@ class LegalInfoScreen extends StatelessWidget {
           _section(
             context,
             'Information stored',
-            'This development service stores your phone number, name, email, city, optional profile photo, availability, KYC identifiers, vehicle details, order activity, support tickets, and incident reports. Session tokens are stored as hashes on the server.',
+            'The service stores your phone number, name, email, city, profile photo, availability, KYC documents, vehicle details, order activity, support tickets and incident reports. Sign-in uses signed session tokens and a server-side session version.',
           ),
           _section(
             context,
@@ -35,12 +35,12 @@ class LegalInfoScreen extends StatelessWidget {
           _section(
             context,
             'Storage and sharing',
-            'The local development API saves data in a JSON file. This app does not have a production storage provider or a staffed support service. Do not enter real identity documents or sensitive customer information in this build.',
+            'The app and administration dashboard use a shared PostgreSQL backend. KYC documents are private and accessible to authorized reviewers. Firebase verifies your phone number, and Google Maps receives destinations when navigation is opened.',
           ),
           _section(
             context,
             'Your choices',
-            'You can update your name, email, city, and photo in Profile. Settings lets you turn notifications off and request account deletion. Deletion is blocked while an active delivery is unresolved; completed order records remain without a captain link in this development store.',
+            'You can update your profile and notification preference in Settings and Profile. Account deletion removes profile details and private documents and disables sign-in. Unresolved deliveries must be completed first. Historical delivery records and a disabled account reference remain.',
           ),
           _section(
             context,

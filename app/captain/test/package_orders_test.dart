@@ -148,13 +148,13 @@ void main() {
       expect(find.text('Adyar'), findsOneWidget);
       expect(find.text('Private Name'), findsNothing);
       expect(find.text('Private address'), findsNothing);
-      final pick = find.widgetWithText(FilledButton, 'Pick Order');
+      final pick = find.ancestor(of: find.text('Pick Order'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
       await tester.ensureVisible(pick);
       await tester.tap(pick);
       expect(picked, '1');
 
       await render([first, second], pending: '1');
-      final pending = find.widgetWithText(FilledButton, 'Picking order...');
+      final pending = find.ancestor(of: find.text('Picking order...'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
       expect(tester.widget<FilledButton>(pending).onPressed, isNull);
       await render([first, second]);
       expect(pick, findsOneWidget);
@@ -266,11 +266,11 @@ void main() {
       expect(find.text('1.3 km away'), findsOneWidget);
       expect(find.text('6.2 km'), findsOneWidget);
 
-      final pick = find.widgetWithText(FilledButton, 'Pick Order');
+      final pick = find.ancestor(of: find.text('Pick Order'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
       await tester.ensureVisible(pick);
       await tester.tap(pick);
       await tester.pump();
-      final pending = find.widgetWithText(FilledButton, 'Picking order...');
+      final pending = find.ancestor(of: find.text('Picking order...'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
       expect(tester.widget<FilledButton>(pending).onPressed, isNull);
       expect(acceptCalls, 1);
       conflicts.complete();

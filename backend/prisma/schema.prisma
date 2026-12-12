@@ -88,6 +88,63 @@ enum SubmissionStatus {
   FAILED
   UNKNOWN
 }
+model CaptainAccount {
+  id String @id @default(uuid())
+  firebaseUid String @unique
+  phone String @unique
+  username String? @unique
+  passwordHash String?
+  name String @default("")
+  email String @default("")
+  city String @default("")
+  online Boolean @default(false)
+  kyc Json @default("{}")
+  vehicle Json @default("{}")
+  settings Json @default("{\"language\":\"English\",\"notifications\":true,\"navigationApp\":\"Google Maps\"}")
+  photoData String?
+  sessionVersion Int @default(0)
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  tickets CaptainSupportTicket[]
+  incidents CaptainIncident[]
+  documents CaptainDocument[]
+}
+
+model CaptainDocument {
+  id String @id @default(uuid())
+  captainId String
+  captain CaptainAccount @relation(fields: [captainId], references: [id], onDelete: Cascade)
+  kind String
+  mimeType String
+  content Bytes
+  createdAt DateTime @default(now())
+  @@index([captainId, kind])
+}
+
+model CaptainSupportTicket {
+  id String @id @default(uuid())
+  captainId String
+  captain CaptainAccount @relation(fields: [captainId], references: [id], onDelete: Cascade)
+  subject String
+  message String
+  category String?
+  orderId String?
+  requestId String?
+  status String @default("open")
+  createdAt DateTime @default(now())
+  @@unique([captainId, requestId])
+  @@index([captainId, createdAt])
+}
+
+model CaptainIncident {
+  id String @id @default(uuid())
+  captainId String
+  captain CaptainAccount @relation(fields: [captainId], references: [id], onDelete: Cascade)
+  description String
+  createdAt DateTime @default(now())
+  @@index([captainId, createdAt])
+}
+
 model MobileAccount {
   id String @id @default(uuid())
   firebaseUid String @unique

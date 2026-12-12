@@ -16,7 +16,7 @@ void main() {
   final api = CaptainApi.instance;
   http.Response response(Object body, [int status = 200]) =>
       http.Response(jsonEncode(body), status);
-  final save = find.widgetWithText(FilledButton, 'Save Profile');
+  final save = find.ancestor(of: find.text('Save Profile'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
   Finder field(String label) => find.widgetWithText(TextFormField, label);
   Finder tab(CaptainTab tab) => find.byKey(ValueKey(tab));
 
@@ -85,7 +85,7 @@ void main() {
         await tester.tap(save);
         await tester.pump();
         expect(writes.length, 1);
-        final progress = find.widgetWithText(FilledButton, 'Saving profile…');
+        final progress = find.ancestor(of: find.text('Saving profile…'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
         expect(tester.widget<FilledButton>(progress).onPressed, isNull);
         firstWrite.complete(response({'error': 'Unavailable'}, 503));
         await tester.pumpAndSettle();

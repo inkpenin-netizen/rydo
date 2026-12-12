@@ -4,6 +4,7 @@ import '../../core/captain_locale.dart';
 import '../../core/widgets/welcome_layout.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../core/captain_api.dart';
 
 const _blue = AppPalette.navy;
 const _teal = Color(0xFF60BFC4);
@@ -17,6 +18,53 @@ class KycScreen extends StatefulWidget {
 
 class _KycScreenState extends State<KycScreen> {
   final Map<int, XFile> _files = {};
+  final Map<int, String> _uploadedIds = {};
+  bool _saving = false;
+  String? _error;
+  Future<void> _submit() async {
+    if (_saving) return;
+    final api = CaptainApi.instance;
+    if (!api.enabled) {
+      Navigator.of(context).pushNamed('/vehicle');
+      return;
+    }
+    if (_files.length != 4) {
+      setState(() => _error = 'Select all four documents first.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      const kinds = ['identity', 'licence', 'vehicle_rc', 'selfie'];
+      final ids = <String>[];
+      for (var i = 0; i < kinds.length; i++) {
+        final file = _files[i]!;
+        final id =
+            _uploadedIds[i] ??
+            await api.uploadKycDocument(
+              kinds[i],
+              await file.readAsBytes(),
+              file.name,
+            );
+        _uploadedIds[i] = id;
+        ids.add(id);
+      }
+      await api.request('PUT', '/captain/kyc', {
+        'identityId': ids[0],
+        'licenceId': ids[1],
+        'vehicleRcId': ids[2],
+        'selfieId': ids[3],
+      });
+      if (mounted) Navigator.of(context).pushNamed('/vehicle');
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   static const titles = [
     'Identity Proof',
     'Driving Licence',
@@ -45,7 +93,12 @@ class _KycScreenState extends State<KycScreen> {
         ),
       ),
     );
-    if (mounted && file != null) setState(() => _files[index] = file);
+    if (mounted && file != null) {
+      setState(() {
+        _files[index] = file;
+        _uploadedIds.remove(index);
+      });
+    }
   }
 
   @override
@@ -76,14 +129,13 @@ class _KycScreenState extends State<KycScreen> {
                   ? context.tr('Selected')
                   : null,
             ),
-            onTap: () => _open(index),
+            onTap: _saving ? null : () => _open(index),
           ),
         ),
       const SizedBox(height: 34),
-      WelcomeButton(
-        'Continue',
-        onPressed: () => Navigator.of(context).pushNamed('/vehicle'),
-      ),
+      if (_error != null)
+        Text(_error!, style: const TextStyle(color: Colors.red)),
+      WelcomeButton(_saving ? 'Uploading…' : 'Continue', onPressed: _submit),
     ],
   );
 }

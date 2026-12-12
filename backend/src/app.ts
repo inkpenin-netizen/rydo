@@ -1,4 +1,4 @@
-import { partnerRoutes, bridgeRoutes, deliveryPublicRoutes, deliveryAdminRoutes } from './delivery/routes.js';
+import { partnerRoutes, deliveryPublicRoutes, deliveryAdminRoutes } from './delivery/routes.js';
 import { publicSplashRoutes, splashRoutes } from './app-content/routes.js';
 import express, {
   type Request,
@@ -34,12 +34,16 @@ import { openapi } from "./openapi.js";
 import { demoRoutes } from "./demo/routes.js";
 import { randomUUID } from "node:crypto";
 import { logEvent, errorCode } from "./logger.js";
+import { captainAuthRoutes } from "./captain-auth.js";
+import { captainAdminRoutes, captainRoutes } from "./captain-routes.js";
 
 type Config = {
   JWT_SECRET: string;
   ADMIN_ORIGIN: string;
   NODE_ENV: string;
   DEMO_MODE?: string;
+  CAPTAIN_DELIVERY_ENVIRONMENT?: "test" | "live";
+  MOBILE_ORIGIN?: string;
 };
 const includeRoles = { roles: { include: { role: true } } } as const;
 type Identity = Prisma.AdminGetPayload<{ include: typeof includeRoles }>;
@@ -89,8 +93,9 @@ export function createApp(db: PrismaClient, config: Config) {
   });
   app.use(helmet());
   app.get("/openapi.json", (_req, res) => res.json(openapi));
-  app.use(cors({ origin: config.ADMIN_ORIGIN, credentials: true }));
-  app.use("/api/internal/delivery", bridgeRoutes(db));
+  app.use(cors({ origin: (origin, callback) => callback(null, origin === config.ADMIN_ORIGIN || origin === config.MOBILE_ORIGIN ? origin : false), credentials: true }));
+  // Mobile bearer authentication is separate from dashboard cookie/CSRF rules.
+  app.use("/api/v1", express.json({ limit: "512kb" }), captainAuthRoutes(db, config.JWT_SECRET), captainRoutes(db, config.JWT_SECRET, config.CAPTAIN_DELIVERY_ENVIRONMENT ?? "live"));
   app.use(express.json({ limit: "32kb" }), cookieParser());
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -281,6 +286,7 @@ export function createApp(db: PrismaClient, config: Config) {
       next();
     };
   app.use("/api/admin/delivery", deliveryAdminRoutes(db, requirePermission));
+  app.use("/api/admin", captainAdminRoutes(db, requirePermission));
   app.use("/api/admin/splash", splashRoutes(db, requirePermission));
   app.use("/api/admin", mediaRoutes(db, requirePermission));
   app.use(
