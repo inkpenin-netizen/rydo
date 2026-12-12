@@ -6,10 +6,12 @@ export class ApiError extends Error {
     super(message);
   }
 }
-export const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL?.trim() || "https://rydo-k9sq.onrender.com").replace(/\/+$/, "");
-const base = apiBaseUrl;
+export const API_BASE =
+  typeof window === "undefined"
+    ? (process.env.NEXT_PUBLIC_API_URL?.trim() || "https://rydo-k9sq.onrender.com").replace(/\/+$/, "")
+    : "";
 export async function downloadCaptainDocument(captainId: string, documentId: string) {
-  const response = await fetch(`${base}/api/admin/captains/${encodeURIComponent(captainId)}/documents/${encodeURIComponent(documentId)}`, { credentials: "include", signal: AbortSignal.timeout(30000) });
+  const response = await fetch(`${API_BASE}/api/admin/captains/${encodeURIComponent(captainId)}/documents/${encodeURIComponent(documentId)}`, { credentials: "include", signal: AbortSignal.timeout(30000) });
   if (!response.ok) throw new Error("Could not download document. Sign in again or check your permissions.");
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
@@ -23,7 +25,7 @@ export async function api<T>(
   init: RequestInit = {},
   retry = true,
 ): Promise<T> {
-  const response = await fetch(`${base}/api${path}`, {
+  const response = await fetch(`${API_BASE}/api${path}`, {
     ...init,
     credentials: "include",
     headers: {

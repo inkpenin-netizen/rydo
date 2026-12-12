@@ -135,6 +135,18 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _header(context),
+                        if (!widget.demo && widget.profile?['kyc'] is Map &&
+                            widget.profile!['kyc']['status'] != 'approved')
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Text(
+                                widget.profile!['kyc']['status'] == 'rejected'
+                                    ? 'Registration rejected. ${widget.profile!['kyc']['reason'] ?? 'Contact support for help.'}'
+                                    : 'Your registration is awaiting admin approval. You can go online and accept orders once approved. Pull down to refresh your status.',
+                              ),
+                            ),
+                          ),
                         _summary(),
                         const SizedBox(height: 16),
                         _earnings(),
