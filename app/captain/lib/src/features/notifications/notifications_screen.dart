@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -276,7 +277,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                 ),
               ),
               SafeArea(
-                child: RefreshIndicator(
+                child: BikeRefreshIndicator(
                   color: _brand,
                   onRefresh: _load,
                   child: CustomScrollView(
@@ -829,6 +830,7 @@ class _Skeleton extends StatelessWidget {
     label: context.tr('Loading notifications'),
     child: Column(
       children: [
+        const ExcludeSemantics(child: BikeLoader()),
         for (final height in [104.0, 44.0, 84.0, 84.0, 84.0])
           Container(
             height: height,

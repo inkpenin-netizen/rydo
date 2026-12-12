@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -198,7 +199,7 @@ class _SupportScreenState extends State<SupportScreen> {
             ),
             SafeArea(
               bottom: widget.bottomClearance == null,
-              child: RefreshIndicator(
+              child: BikeRefreshIndicator(
                 color: _brand,
                 onRefresh: _load,
                 child: CustomScrollView(
@@ -229,7 +230,7 @@ class _SupportScreenState extends State<SupportScreen> {
                               children: [
                                 CaptainText('Loading ticket history'),
                                 SizedBox(height: 10),
-                                LinearProgressIndicator(color: _brand),
+                                BikeLoader(color: _brand),
                               ],
                             ),
                           ),
@@ -1083,8 +1084,7 @@ class _TicketFormState extends State<_TicketForm> {
                       child: _sending
                           ? const SizedBox.square(
                               dimension: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                              child: BikeLoader(
                                 semanticsLabel: 'Submitting ticket',
                               ),
                             )

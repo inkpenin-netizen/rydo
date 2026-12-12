@@ -1,3 +1,5 @@
+import { partnerRoutes, bridgeRoutes, deliveryPublicRoutes, deliveryAdminRoutes } from './delivery/routes.js';
+import { publicSplashRoutes, splashRoutes } from './app-content/routes.js';
 import express, {
   type Request,
   type Response,
@@ -81,7 +83,7 @@ export function createApp(db: PrismaClient, config: Config) {
     res.on("finish", () => {
       logEvent(res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info", "http.request", {
         requestId, method: req.method,
-        path: req.path, status: res.statusCode, durationMs: Date.now() - start,
+        path: req.path.startsWith("/api/delivery/") ? "/api/delivery/[protected-link]" : req.path, status: res.statusCode, durationMs: Date.now() - start,
       });
     });
     next();
@@ -89,6 +91,7 @@ export function createApp(db: PrismaClient, config: Config) {
   app.use(helmet());
   app.get("/openapi.json", (_req, res) => res.json(openapi));
   app.use(cors({ origin: config.ADMIN_ORIGIN, credentials: true }));
+  app.use("/api/internal/delivery", bridgeRoutes(db));
   app.use(express.json({ limit: "32kb" }), cookieParser());
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -97,6 +100,7 @@ export function createApp(db: PrismaClient, config: Config) {
     if (
       !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
       !isMobileNotificationPath(req.path) &&
+      !req.path.startsWith("/partners/urpharmacy/v1/") &&
       req.headers.origin !== config.ADMIN_ORIGIN
     )
       return next(new HttpError(403, "Untrusted request origin"));
@@ -238,6 +242,9 @@ export function createApp(db: PrismaClient, config: Config) {
       .clearCookie("pickus_refresh", cookie)
       .json({ ok: true });
   });
+  app.use("/api/partners/urpharmacy/v1", partnerRoutes(db));
+  app.use("/api/delivery", deliveryPublicRoutes(db));
+  app.use("/api/public", publicSplashRoutes(db));
   app.use("/api", mobileNotifications(db));
   app.use("/api", async (req: AuthRequest, _res, next) => {
     let claims;
@@ -274,6 +281,8 @@ export function createApp(db: PrismaClient, config: Config) {
         return next(new HttpError(403, "Access denied"));
       next();
     };
+  app.use("/api/admin/delivery", deliveryAdminRoutes(db, requirePermission));
+  app.use("/api/admin/splash", splashRoutes(db, requirePermission));
   app.use("/api/admin", mediaRoutes(db, requirePermission));
   app.use("/api/captains", captainRoutes(requirePermission));
   app.use(

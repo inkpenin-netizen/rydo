@@ -4,6 +4,22 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+model SplashVideo {
+  id String @id @default(uuid())
+  url String
+  storagePath String
+  bytes Int
+  createdAt DateTime @default(now())
+  configs AppSplash[]
+}
+
+model AppSplash {
+  id String @id
+  videoId String?
+  video SplashVideo? @relation(fields: [videoId], references: [id], onDelete: Restrict)
+  updatedAt DateTime @updatedAt
+}
+
 model Admin {
   id String @id @default(uuid())
   email String @unique
@@ -173,5 +189,92 @@ model NotificationSubmission {
 model DemoWorkspace {
   id String @id
   data Json
+  updatedAt DateTime @updatedAt
+}
+
+// UrPharmacy operational records; never share sandbox orders with live captains.
+model DeliveryQuote {
+  id String @id @default(uuid())
+  environment String
+  pickup Json
+  dropoff Json
+  distanceMeters Int
+  durationSeconds Int
+  pickupEtaMinutes Int
+  farePaise Int
+  captainFeePaise Int
+  distanceSource String
+  pricingVersion Int
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  order DeliveryOrder?
+}
+model DeliveryOrder {
+  id String @id @default(uuid())
+  environment String
+  externalOrderId String
+  requestHash String
+  quoteId String @unique
+  quote DeliveryQuote @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  pickup Json
+  dropoff Json
+  status String @default("requested")
+  version Int @default(0)
+  captainId String?
+  captain Json?
+  activeCaptainKey String? @unique
+  trackingToken String @unique
+  assignmentDeadline DateTime
+  failureReason String?
+  pickupAt DateTime?
+  deliveredAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events DeliveryEvent[]
+  photos DeliveryPhoto[]
+  @@unique([environment, externalOrderId])
+  @@index([environment, status, assignmentDeadline])
+  @@index([environment, captainId])
+}
+model DeliveryPhoto {
+  id String @id @default(uuid())
+  orderId String
+  order DeliveryOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  stage String
+  content Bytes
+  createdAt DateTime @default(now())
+  @@unique([orderId, stage])
+}
+model DeliveryEvent {
+  id String @id @default(uuid())
+  orderId String
+  order DeliveryOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  version Int
+  environment String
+  type String
+  payload Json
+  createdAt DateTime @default(now())
+  deliveredAt DateTime?
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(now())
+  lastError String?
+  @@unique([orderId, version])
+  @@index([deliveredAt, nextAttemptAt])
+}
+model DeliveryBridgeNonce {
+  id String @id
+  expiresAt DateTime
+}
+model DeliveryPricing {
+  environment String @id
+  enabled Boolean @default(false)
+  baseFeePaise Int
+  includedMeters Int
+  perKmPaise Int
+  minimumFeePaise Int
+  commissionPercent Float
+  nightChargePaise Int @default(0)
+  taxIncluded Boolean @default(false)
+  version Int @default(1)
   updatedAt DateTime @updatedAt
 }
