@@ -75,3 +75,27 @@ Back up PostgreSQL using `pg_dump` and test restoration into an isolated databas
 Dependency audits currently report zero vulnerabilities in both new projects. Compatible `effect` and `ws` overrides address advisories in transitive dependencies; retain and review these overrides when upgrading.
 
 **Release is blocked:** optional MFA and recovery, distributed IP rate limiting, zone/resource-scoped permissions, forced password change, full security review, cloud image testing, worker crash/restart recovery tests, real-device FCM/APNs tests, mobile inbox/deep links, and the operational modules listed in the implementation report. Current HTTP errors intentionally mask internal database and provider details.
+
+## Captain splash video
+
+Run `npm run db:generate` and `npm run db:migrate` after updating the backend.
+The new `SplashVideo` and `AppSplash` tables store uploads and the published
+selection. Uploads use the existing Supabase storage credentials and public
+`SUPABASE_STORAGE_BUCKET`; that bucket must allow `video/mp4` and files up to
+20 MB, in addition to existing image formats.
+
+The admin **Splash video** page requires `app-content.view` to view and
+`app-content.manage` to upload, publish, or reset. Super Admins automatically
+have both; grant them explicitly to other roles as needed. All mutations are
+authenticated, origin checked, and audited. Uploads are limited to 20 MB and
+checked for MP4 container structure; admins should preview H.264 videos before
+publishing. Old uploads remain available for rollback.
+
+- `GET /api/public/captain/splash`: unauthenticated published video URL or null.
+- `GET /api/admin/splash`: current selection, recent uploads and storage status.
+- `POST /api/admin/splash/upload`: multipart `video` file; upload without publishing.
+- `PUT /api/admin/splash`: `{ "videoId": "uploaded UUID" }`, or null to restore the asset.
+
+Build the Captain app with `--dart-define=ADMIN_API_URL=https://your-admin-api`
+pointing to this backend. The app uses a two-second configuration timeout and
+falls back to its bundled video if configuration or playback is unavailable.

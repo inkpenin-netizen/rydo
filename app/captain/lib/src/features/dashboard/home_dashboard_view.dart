@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -117,7 +118,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                 ),
               ),
             ),
-            RefreshIndicator(
+            BikeRefreshIndicator(
               onRefresh: widget.refresh,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),

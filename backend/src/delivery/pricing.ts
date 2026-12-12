@@ -1,0 +1,45 @@
+import type { DeliveryPricing } from '@prisma/client';
+import { HttpError } from '../errors.js';
+import { numeric, type Environment } from './config.js';
+type Point = { latitude: number; longitude: number };
+export function straightDistance(a: Point, b: Point) {
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad, dLon = (b.longitude - a.longitude) * rad;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(Math.max(0, 1 - x)));
+}
+export async function priceRoute(environment: Environment, pickup: Point, dropoff: Point, pricing: DeliveryPricing) {
+  const center = { latitude: numeric('DELIVERY_CENTER_LAT', 11.3410), longitude: numeric('DELIVERY_CENTER_LNG', 77.7172) };
+  const radius = numeric('DELIVERY_RADIUS_KM', 25) * 1000;
+  if ([pickup, dropoff].some(p => straightDistance(center, p) > radius)) throw new HttpError(422, 'Pickup and dropoff must be inside the supported Erode delivery area');
+  let distanceMeters: number, durationSeconds: number, distanceSource: string;
+  const routing = process.env.DELIVERY_OSRM_URL;
+  if (routing) {
+    const base = new URL(routing);
+    if (base.protocol !== 'https:' || base.username || base.password) throw new HttpError(503, 'Configure an HTTPS routing service');
+    const coordinates = `${pickup.longitude},${pickup.latitude};${dropoff.longitude},${dropoff.latitude}`;
+    let response;
+    try {
+      response = await fetch(`${routing.replace(/\/+$/, '')}/route/v1/driving/${coordinates}?overview=false`, { signal: AbortSignal.timeout(5000), redirect: 'error' });
+      if (!response.ok) throw new Error('Routing failed');
+      const body = await response.json() as { routes?: { distance: number; duration: number }[] };
+      const route = body.routes?.[0];
+      if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance < 0 || route.duration < 0) throw new Error('Invalid route');
+      distanceMeters = Math.ceil(route.distance); durationSeconds = Math.ceil(route.duration); distanceSource = 'road_route';
+    } catch { throw new HttpError(503, 'Routing service unavailable; retry the quote'); }
+  } else if (environment === 'test') {
+    distanceMeters = Math.max(100, Math.ceil(straightDistance(pickup, dropoff) * 1.3));
+    durationSeconds = Math.ceil(distanceMeters / (20000 / 3600)); distanceSource = 'sandbox_estimate';
+  } else throw new HttpError(503, 'Configure road routing before live quotes');
+  if (!pricing.enabled || !pricing.taxIncluded) throw new HttpError(503, 'Enable tax-inclusive delivery pricing in the admin panel');
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const night = hour >= 22 || hour < 6;
+  const farePaise = Math.max(pricing.minimumFeePaise,
+    pricing.baseFeePaise + Math.round(Math.max(0, distanceMeters - pricing.includedMeters) * pricing.perKmPaise / 1000)
+      + (night ? pricing.nightChargePaise : 0));
+  if (!Number.isSafeInteger(farePaise) || farePaise > 10000000) throw new HttpError(422, 'Route exceeds fare limit');
+  return { distanceMeters, durationSeconds, distanceSource, farePaise,
+    captainFeePaise: farePaise - Math.round(farePaise * pricing.commissionPercent / 100),
+    pricingVersion: pricing.version,
+    pickupEtaMinutes: Math.ceil(numeric('DELIVERY_PICKUP_ETA_MINUTES', 15)) };
+}

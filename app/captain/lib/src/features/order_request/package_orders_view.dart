@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -138,7 +139,7 @@ class _PackageOrdersViewState extends State<PackageOrdersView> {
                 bottom: widget.bottomClearance == null,
                 child: Padding(
                   padding: EdgeInsets.only(bottom: widget.bottomClearance ?? 0),
-                  child: RefreshIndicator(
+                  child: BikeRefreshIndicator(
                     color: _brand,
                     onRefresh: widget.onRefresh,
                     child: CustomScrollView(
@@ -359,10 +360,7 @@ class _PackageOrdersViewState extends State<PackageOrdersView> {
               if (animate) ...[
                 const SizedBox.square(
                   dimension: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: _brand,
-                  ),
+                  child: BikeLoader(color: _brand),
                 ),
                 const SizedBox(width: 8),
               ],
@@ -509,6 +507,7 @@ class _LoadingCards extends StatelessWidget {
     label: context.tr('Loading orders...'),
     child: Column(
       children: [
+        const ExcludeSemantics(child: BikeLoader()),
         for (var i = 0; i < 3; i++)
           const Padding(
             padding: EdgeInsets.only(bottom: 12),
@@ -700,7 +699,7 @@ class _OrderCard extends StatelessWidget {
                   icon: pending
                       ? const SizedBox.square(
                           dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: BikeLoader(),
                         )
                       : const _PackageIcon(color: Colors.white),
                   label: CaptainText(

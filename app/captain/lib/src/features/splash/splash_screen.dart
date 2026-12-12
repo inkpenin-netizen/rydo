@@ -1,7 +1,9 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/captain_locale.dart';
+import '../../core/splash_config.dart';
 import 'package:video_player/video_player.dart';
 
 import '../onboarding/onboarding_screen.dart';
@@ -13,8 +15,11 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver {
-  late final VideoPlayerController _video;
+class _SplashScreenState extends State<SplashScreen>
+    with WidgetsBindingObserver {
+  VideoPlayerController? _video;
+  bool _usingRemote = false;
+  bool _fallingBack = false;
   Timer? _safetyTimer;
   bool _ready = false;
   bool _leaving = false;
@@ -23,32 +28,73 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _video = VideoPlayerController.asset('assets/video/captain_splash.mp4');
-    _video.addListener(_onVideoChanged);
     _safetyTimer = Timer(const Duration(seconds: 30), _continue);
     _startVideo();
   }
 
   Future<void> _startVideo() async {
+    final url = await SplashConfig.videoUrl();
+    if (!mounted || _leaving) return;
+    _usingRemote = url != null;
+    await _playVideo(
+      url == null
+          ? VideoPlayerController.asset('assets/video/captain_splash.mp4')
+          : VideoPlayerController.networkUrl(url),
+    );
+  }
+
+  Future<void> _playVideo(VideoPlayerController controller) async {
+    _video = controller;
     try {
-      await _video.initialize().timeout(const Duration(seconds: 8));
-      if (!mounted || _leaving) return;
-      await _video.setLooping(false);
-      if (!mounted || _leaving) return;
+      await controller.initialize().timeout(const Duration(seconds: 5));
+      if (!mounted || _leaving || _video != controller) return;
+      await controller.setLooping(false);
+      if (!mounted || _leaving || _video != controller) return;
+      controller.addListener(_onVideoChanged);
       setState(() => _ready = true);
-      await _video.play();
+      if (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        await controller.play();
+      }
     } catch (_) {
-      _continue();
+      if (mounted && !_leaving && _video == controller) {
+        await _handleFailure();
+      }
     }
   }
 
-  void _onVideoChanged() {
+  Future<void> _handleFailure() async {
+    if (!mounted || _leaving || _fallingBack) return;
+    if (!_usingRemote) {
+      _continue();
+      return;
+    }
+    _fallingBack = true;
+    _usingRemote = false;
+    final old = _video;
+    _video = null;
+    old?.removeListener(_onVideoChanged);
+    setState(() => _ready = false);
+    try {
+      await old?.dispose();
+    } catch (_) {
+      /* Continue with the asset. */
+    }
     if (!mounted || _leaving) return;
-    final value = _video.value;
-    if (value.hasError ||
-        (value.isInitialized &&
-            value.duration > Duration.zero &&
-            value.position >= value.duration)) {
+    _fallingBack = false;
+    await _playVideo(
+      VideoPlayerController.asset('assets/video/captain_splash.mp4'),
+    );
+  }
+
+  void _onVideoChanged() {
+    if (!mounted || _leaving || _video == null) return;
+    final value = _video!.value;
+    if (value.hasError) {
+      unawaited(_handleFailure());
+    } else if (value.isInitialized &&
+        value.duration > Duration.zero &&
+        value.position >= value.duration) {
       _continue();
     }
   }
@@ -57,6 +103,7 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
     if (!mounted || _leaving) return;
     _leaving = true;
     _safetyTimer?.cancel();
+    _video?.pause();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(builder: (_) => const OnboardingScreen()),
     );
@@ -66,9 +113,9 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (!_ready || _leaving) return;
     if (state == AppLifecycleState.resumed) {
-      _video.play();
+      _video?.play();
     } else {
-      _video.pause();
+      _video?.pause();
     }
   }
 
@@ -76,8 +123,8 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _safetyTimer?.cancel();
-    _video.removeListener(_onVideoChanged);
-    _video.dispose();
+    _video?.removeListener(_onVideoChanged);
+    _video?.dispose();
     super.dispose();
   }
 
@@ -91,15 +138,13 @@ class _SplashScreenState extends State<SplashScreen> with WidgetsBindingObserver
           FittedBox(
             fit: BoxFit.cover,
             child: SizedBox(
-              width: _video.value.size.width,
-              height: _video.value.size.height,
-              child: VideoPlayer(_video),
+              width: _video!.value.size.width,
+              height: _video!.value.size.height,
+              child: VideoPlayer(_video!),
             ),
           )
         else
-          const Center(
-            child: CircularProgressIndicator(color: Colors.white),
-          ),
+          const Center(child: BikeLoader(color: Colors.white)),
         Positioned(
           top: 0,
           right: 0,

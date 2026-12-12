@@ -1,3 +1,4 @@
+import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -131,10 +132,7 @@ class WelcomeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = busy
-        ? const SizedBox.square(
-            dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          )
+        ? const SizedBox.square(dimension: 20, child: BikeLoader())
         : Text(context.tr(label), textAlign: TextAlign.center);
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 216),
