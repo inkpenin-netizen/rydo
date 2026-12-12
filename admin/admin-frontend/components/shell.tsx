@@ -120,6 +120,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const liveLinks = [
     { href: "/splash", label: "Splash video", icon: FileText, permission: "app-content.view", group: "Application" },
     {
+      href: "/captains",
+      label: "Captain approvals",
+      icon: Users,
+      permission: "captains.view",
+      group: "Operations",
+    },
+    {
       href: "/",
       label: "Dashboard",
       icon: LayoutDashboard,

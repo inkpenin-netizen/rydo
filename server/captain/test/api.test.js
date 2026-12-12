@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { sampleOrder } from './fixtures/sample-order.js';
 const photo = 'data:image/jpeg;base64,' + (await sharp({create:{width:8,height:8,channels:3,background:'#ffffff'}}).jpeg().toBuffer()).toString('base64');
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
@@ -16,7 +17,8 @@ let testStore;
 before(async () => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'captain-api-'));
   testStore = new Store(path.join(directory, 'data.json'));
-  const app = createApp(testStore);
+  testStore.update(data => data.orders.push(sampleOrder()));
+  const app = createApp(testStore, { adminKey: 'test-admin-service-key-at-least-32-characters', demoOrders: true });
   server = await new Promise((resolve) => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
   });
@@ -34,7 +36,17 @@ async function call(method, route, body, token) {
     headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  return { status: response.status, data: await response.json() };
+  const data = await response.json();
+  // Existing delivery fixtures represent reviewed captains. Pending access has
+  // its own regression suite in approval.test.js.
+  if (route === '/api/v1/auth/otp/verify' && response.status === 200) {
+    const review = await fetch(`${base}/internal/captains/${data.captain.id}/review`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer test-admin-service-key-at-least-32-characters' },
+      body: JSON.stringify({ status: 'approved', version: 0, actorId: 'test-admin', reason: 'Reviewed test fixture' }),
+    });
+    assert.equal(review.status, 200);
+  }
+  return { status: response.status, data };
 }
 
 test('health and auth guard', async () => {

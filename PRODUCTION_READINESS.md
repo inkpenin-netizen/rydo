@@ -1,5 +1,27 @@
 # Captain app readiness review
 
+## Captain approval integration
+
+New Captain registrations now appear in a real admin approval queue through a server-authenticated connection to the Captain service. Existing accounts without a decision also require review. Availability and order acceptance enforce approval on the API. Pending and rejected states appear on the mobile dashboard. Admin review permissions, reviewer identity, decision reasons, persisted audit history, conflicting-review detection and retry handling are implemented.
+
+Verification passed 12 Captain API tests, 16 backend tests, five mobile dashboard tests, both TypeScript builds and a Chrome approval-page test with mocked API responses. Two PostgreSQL suites remain skipped without an isolated test database. The browser test covers approval, status filtering, restricted permissions and narrow-screen layout. Full admin database workflows and live deployment remain unverified.
+
+Deployment requires `CAPTAIN_SERVICE_URL` in the administration backend and the same random `CAPTAIN_ADMIN_KEY` in both services. This implementation retains Captain's existing single-process file store and its production startup restriction. The broader production limitations below still apply.
+
+## Captain and admin verification on 12 December 2026
+
+Scope covers Captain and its supporting admin. Medical is excluded at the user's request.
+
+- Captain API passed all 11 tests after restoring its local dependencies.
+- Backend compiled successfully. Tests passed 15 cases and skipped two PostgreSQL suites because no isolated `TEST_DATABASE_URL` was available.
+- Admin production build and TypeScript checking passed. Browser end-to-end verification remains pending because the tests require an isolated PostgreSQL database.
+- Captain analysis has no errors after resolving its declared Firebase dependency. The installed prerelease Flutter SDK reports 54 informational Material deprecations.
+- Corrected stale Home tooltip assertions to use the existing tab key. The demo delivery test now ends at Delivery Success. Wallet and support have separate tests. All 11 tests in the corrected navigation suite passed.
+- The other default Captain widget tests passed 21 cases. Thirteen API-dependent cases were skipped in that configuration. A separate API-enabled run of notifications, orders, profile, wallet and support passed all 19 cases using mock HTTP clients.
+- Fixed a missing control-flow block and package imports flagged by analysis.
+
+These checks do not establish production readiness. The Captain API still uses development OTP, JSON persistence and unverified delivery proof. Production startup remains blocked by its existing guard. Real Captain identity/order integration with the PostgreSQL admin, durable dispatch, private KYC storage, payout reconciliation, push delivery, signed device builds and operational recovery remain unfinished or unverified. Selecting an order source and OTP provider, supplying an isolated test database, and configuring external integrations are required to complete those workflows.
+
 ## Pickus administration work
 
 The local admin can now run an isolated, populated demo of the broader operational modules. See [demo admin guide](DEMO_ADMIN.md). Demo records and simulated actions do not resolve real integration or production launch blockers.

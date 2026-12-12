@@ -20,7 +20,10 @@ class CaptainApi {
   CaptainApi._();
 
   static final instance = CaptainApi._();
-  static const baseUrl = String.fromEnvironment('CAPTAIN_API_URL');
+  static const baseUrl = String.fromEnvironment(
+    'CAPTAIN_API_URL',
+    defaultValue: 'https://rydo-k9sq.onrender.com',
+  );
 
   String? token;
   String? currentOrderId;

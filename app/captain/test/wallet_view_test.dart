@@ -5,8 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-import '../lib/src/core/captain_api.dart';
-import '../lib/src/features/wallet/wallet_view.dart';
+import 'package:captain/src/core/captain_api.dart';
+import 'package:captain/src/features/wallet/wallet_view.dart';
 
 void main() {
   Widget wallet() => const MaterialApp(home: WalletView(bottomClearance: 104));

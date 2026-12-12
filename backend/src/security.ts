@@ -8,6 +8,8 @@ export const permissions = [
   "app-content.view",
   "app-content.manage",
   "dashboard.view",
+  "captains.view",
+  "captains.approve",
   "demo.view",
   "demo.manage",
   "admins.view",

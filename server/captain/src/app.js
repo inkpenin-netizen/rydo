@@ -1,5 +1,6 @@
 import { partnerDelivery, partnerOrdersEnabled } from './lib/partner-delivery.js';
 import sharp from 'sharp';
+import { approvalRoutes, requireApproved } from './modules/auth/approval.js';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { ApiError, required } from './lib/errors.js';
@@ -33,7 +34,7 @@ const photoData = (value) => {
   return value;
 };
 
-export function createApp(store) {
+export function createApp(store, options = {}) {
   const app = express();
   const authAttempts = new Map();
   function limitAuth(req, kind, limit) {
@@ -75,6 +76,7 @@ export function createApp(store) {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
+  approvalRoutes(app, store, options.adminKey ?? process.env.CAPTAIN_ADMIN_KEY);
   app.use(async (req, res, next) => {
     try {
       const path = req.path;
@@ -161,6 +163,7 @@ export function createApp(store) {
       }
       if (method === 'PATCH' && path === '/api/v1/captain/availability') {
         if (typeof body.online !== 'boolean') throw new ApiError(400, 'online must be a boolean');
+        if (body.online) requireApproved(captain);
         store.update(() => { captain.online = body.online; });
         return json(res, 200, { online: captain.online });
       }
@@ -181,7 +184,7 @@ export function createApp(store) {
       }
       if (method === 'GET' && path === '/api/v1/orders') return json(res, 200, listOrders(store, captain, req.query.status).map(orderResponse));
       if (method === 'POST' && path === '/api/v1/dev/orders') {
-        if (process.env.NODE_ENV === 'production' || partnerOrdersEnabled()) throw new ApiError(404, 'Route not found');
+        if (process.env.NODE_ENV === 'production' || options.demoOrders !== true) throw new ApiError(404, 'Route not found');
         const order = store.update((data) => {
           const entry = { id: `ORD-${Date.now()}`, status: 'requested', captainId: null, store: { name: 'CityCare Pharmacy', area: 'Velachery' }, customer: { name: 'Ananya R.', area: 'Adyar' }, items: 3, pickupKm: 2.4, deliveryKm: 6.8, fee: 72, createdAt: new Date().toISOString(), events: [] };
           data.orders.push(entry);

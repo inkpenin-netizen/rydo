@@ -1,4 +1,5 @@
 import { ApiError, oneOf, required } from '../../lib/errors.js';
+import { approvalStatus, requireApproved } from '../auth/approval.js';
 
 function productPhoto(value) {
   if (typeof value !== 'string' || value.length > 470000) throw new ApiError(400, 'Product photo required (maximum 350 KB)');
@@ -33,19 +34,20 @@ export function orderResponse(order) {
 
 export function listOrders(store, captain, status) {
   return store.data.orders.filter((order) =>
-    (order.captainId === captain.id || (isLiveRequest(order) && captain.online)) &&
+    (order.captainId === captain.id || (isLiveRequest(order) && captain.online && approvalStatus(captain) === 'approved')) &&
     (order.status !== 'requested' || isLiveRequest(order)) &&
     (!status || order.status === status));
 }
 
 export function orderFor(store, captain, id) {
   const order = store.data.orders.find((entry) => entry.id === id);
-  if (!order || (order.captainId !== captain.id && !(isLiveRequest(order) && captain.online))) throw new ApiError(404, 'Order not found');
+  if (!order || (order.captainId !== captain.id && !(isLiveRequest(order) && captain.online && approvalStatus(captain) === 'approved'))) throw new ApiError(404, 'Order not found');
   if (order.status === 'requested' && !isLiveRequest(order)) throw new ApiError(409, 'Order request expired');
   return order;
 }
 
 export function moveOrder(store, captain, id, action, body) {
+  if (action === 'accepted') requireApproved(captain);
   return store.update(() => {
     const next = oneOf(action, ['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested'], 'action');
     const order = store.data.orders.find((entry) => entry.id === id);

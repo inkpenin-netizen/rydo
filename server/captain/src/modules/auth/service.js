@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { approvalStatus } from './approval.js';
 import { ApiError, required } from '../../lib/errors.js';
 
 const sha = (value) => createHash('sha256').update(value).digest('hex');
@@ -26,7 +27,7 @@ async function hashPassword(password, salt) {
 
 export function publicCaptain(captain) {
   const { passwordCredential, ...profile } = captain;
-  return profile;
+  return { ...profile, approval: { status: approvalStatus(captain), reason: captain.approval?.reason ?? null } };
 }
 
 function issueSession(data, captain) {
