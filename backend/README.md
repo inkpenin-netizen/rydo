@@ -50,6 +50,16 @@ Browser tests use an installed Chrome channel. Database notification tests use a
 
 ## Deployment and operations
 
+For the native Node.js web service on Render, use these settings:
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `backend` |
+| Build Command | `npm run build:render` |
+| Start Command | `npm start` |
+
+Set `DATABASE_URL` in the Render service environment so Prisma can load its configuration during the build. The build command installs dependencies from `package-lock.json`, generates the Prisma client, and compiles `dist/index.js` before the service starts.
+
 The Dockerfile builds a non-root API image. Run migrations as a separate deployment job before starting API/worker replicas. Run bootstrap as a controlled one-time job. Build and host the frontend separately behind HTTPS using a same-site API domain, configure exact CORS origin, and inject runtime secrets through your platform. Do not expose PostgreSQL publicly.
 
 Back up PostgreSQL using `pg_dump` and test restoration into an isolated database using `pg_restore` before release. Enable managed database encryption, retention policies, alerting and restricted database roles. Audit triggers reject UPDATE/DELETE, but database owners can bypass triggers; application roles must not own audit tables in production.
