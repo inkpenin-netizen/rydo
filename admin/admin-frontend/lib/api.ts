@@ -6,14 +6,17 @@ export class ApiError extends Error {
     super(message);
   }
 }
-const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4100";
+export const API_BASE =
+  typeof window === "undefined"
+    ? (process.env.NEXT_PUBLIC_API_URL ?? "https://rydo-k9sq.onrender.com")
+    : "";
 let refresh: Promise<void> | undefined;
 export async function api<T>(
   path: string,
   init: RequestInit = {},
   retry = true,
 ): Promise<T> {
-  const response = await fetch(`${base}/api${path}`, {
+  const response = await fetch(`${API_BASE}/api${path}`, {
     ...init,
     credentials: "include",
     headers: { "Content-Type": "application/json", ...init.headers },
