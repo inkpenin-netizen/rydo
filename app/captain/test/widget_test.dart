@@ -225,18 +225,16 @@ void main() {
       'captain@example.com',
     );
     await tester.enterText(find.byType(TextFormField).at(2), '9876543210');
-    await _tap(tester, 'Send OTP');
-    await tester.enterText(find.byType(TextFormField).at(3), '123456');
+    expect(find.text('Send OTP'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).at(3), 'test.rider');
+    await tester.enterText(find.byType(TextFormField).at(4), 'test-password');
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chennai').last);
     await tester.pumpAndSettle();
     await _tap(tester, 'Continue');
-    expect(find.text('Set up your login'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).first, 'test.rider');
-    await tester.enterText(find.byType(TextFormField).last, 'test-password');
-    await _tap(tester, 'Continue');
+    expect(find.text('Upload your documents'), findsOneWidget);
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();

@@ -3,6 +3,7 @@ import type { CaptainAccount, PrismaClient } from "@prisma/client";
 import type { DecodedIdToken } from "firebase-admin/auth";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
+import { randomUUID } from "node:crypto";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { firebaseAuth } from "./notifications/firebase.js";
@@ -106,6 +107,51 @@ export function captainAuthRoutes(
     res.json(issue(account));
   });
   const dummyHash = bcrypt.hashSync("unavailable-captain-account", 12);
+  router.post("/auth/register", limited, async (req, res) => {
+    const body = z.object({
+      phone: z.string().trim().transform((value) => {
+        const phone = value.replace(/\s/g, "");
+        return /^\d{10}$/.test(phone) ? `+91${phone}` : phone;
+      }).pipe(z.string().regex(/^\+[1-9]\d{7,14}$/)),
+      username: z.string().trim().toLowerCase().regex(/^[a-z][a-z0-9_.-]{2,29}$/),
+      password: z.string().min(8).max(128).refine(
+        (value) => Buffer.byteLength(value, "utf8") <= 72,
+        "Use a password of at most 72 UTF-8 bytes",
+      ),
+      name: z.string().trim().min(2).max(100),
+      email: z.string().trim().email().max(254),
+      city: z.string().trim().min(2).max(100),
+    }).strict().parse(req.body);
+    const passwordHash = await bcrypt.hash(body.password, 12);
+    try {
+      const account = await db.$transaction(async (tx) => {
+        // Password-only accounts have an independent, server-generated identity.
+        // Never adopt an existing account based on an unverified phone number.
+        const created = await tx.captainAccount.create({ data: {
+          firebaseUid: `captain-password:${randomUUID()}`,
+          phone: body.phone,
+          username: body.username,
+          passwordHash,
+          name: body.name,
+          email: body.email,
+          city: body.city,
+        } });
+        await tx.mobileAccount.create({ data: {
+          id: created.id,
+          firebaseUid: created.firebaseUid,
+          application: "CAPTAIN",
+          externalId: created.id,
+          city: created.city,
+        } });
+        return created;
+      });
+      res.status(201).json(issue(account));
+    } catch (error) {
+      if ((error as { code?: string }).code === "P2002")
+        throw new HttpError(409, "Phone number or username is already registered. Sign in or contact support.");
+      throw error;
+    }
+  });
   router.post("/auth/login", limited, async (req, res) => {
     const body = z
       .object({

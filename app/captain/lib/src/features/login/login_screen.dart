@@ -189,18 +189,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               const SizedBox(height: 34),
               WelcomeButton('Continue', onPressed: _submit, busy: _busy),
-              if (!_settingUp)
-                TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => Navigator.pushNamed(
-                          context,
-                          '/verify-existing-phone',
-                        ),
-                  child: Text(
-                    context.tr('Set up a password for an existing account'),
-                  ),
-                ),
             ],
           ),
         ),
