@@ -7,6 +7,14 @@ API at /api, and public splash configuration at /api/public, using one PostgreSQ
 database. The retired standalone server code has been removed; this is the only backend.
 Both clients default to https://rydo-k9sq.onrender.com.
 
+For local demo dispatch, set CAPTAIN_DELIVERY_ENVIRONMENT=test in the backend
+and API_PROXY_TARGET=http://localhost:4100 in the admin frontend's .env.local.
+Restart both services after changing these settings. Manually created demo
+orders publish atomically to the test delivery queue for 24 hours; seeded demo
+history stays isolated. Test captains must be online and register a vehicle to
+accept orders. Live orders still require KYC approval. Demo pickup/dropoff points
+are simulated city locations, and test fees use the demo's 20% commission.
+
 Captain authentication uses Firebase phone verification and isolated bearer
 sessions. Admin authentication uses existing cookies, origin checks and role
 permissions. Sharing a backend does not grant captains administrator access.

@@ -12,6 +12,7 @@ import {
 } from "./service.js";
 import { analytics } from "./analytics.js";
 import { seedWorkspace } from "./seed.js";
+import { publishTestOrder } from "./captain-orders.js";
 const actor = (req: Request) =>
   (req as Request & { identity: { id: string; name: string } }).identity;
 export function demoRoutes(
@@ -90,7 +91,11 @@ export function demoRoutes(
       db,
       identity.id,
       "record_created",
-      (data) => saveRecord(data, module, null, input.values, identity.name),
+      async (data, tx) => {
+        const row = saveRecord(data, module, null, input.values, identity.name);
+        if (module === "orders") await publishTestOrder(tx, row);
+        return row;
+      },
     );
     res.status(201).json(row);
   });

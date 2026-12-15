@@ -375,6 +375,7 @@ export function captainRoutes(
     const delivered = own.filter((o) => o.status === "delivered");
     res.json({
       online: owner(req).online,
+      environment,
       newOrders: orders.filter((o) => o.status === "requested").length,
       inProgress: own.filter(
         (o) =>

@@ -426,8 +426,12 @@ class DeliveryTaskView extends StatelessWidget {
                   const VerticalDivider(width: 1, color: Color(0xFFD8E9F5)),
                   _metric(
                     Icons.currency_rupee,
-                    '${order?['fee'] ?? 0}',
-                    'Your Earnings',
+                    order?['fee'] is num
+                        ? (order!['fee'] as num).toStringAsFixed(2)
+                        : '—',
+                    order?['environment'] == 'test'
+                        ? 'Test Earnings'
+                        : 'Estimated Earnings',
                     _teal,
                   ),
                 ],

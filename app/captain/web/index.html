@@ -47,8 +47,24 @@
     let captainAudioContext;
     window.captainPrepareOrderAlert = function () {
       captainAudioContext ??= new (window.AudioContext || window.webkitAudioContext)();
-      captainAudioContext.resume();
+      captainAudioContext.resume().catch(() => {});
     };
+    window.captainPlayOrderDecision = function (accepted) {
+      window.captainPrepareOrderAlert();
+      if (captainAudioContext.state !== 'running') return;
+      [0, 0.16].forEach((delay, i) => {
+        const tone = captainAudioContext.createOscillator();
+        const gain = captainAudioContext.createGain();
+        const start = captainAudioContext.currentTime + delay;
+        tone.frequency.value = accepted ? [660, 990][i] : [440, 280][i];
+        gain.gain.setValueAtTime(0.12, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.16);
+        tone.connect(gain).connect(captainAudioContext.destination);
+        tone.start(start); tone.stop(start + 0.18);
+      });
+    };
+    document.addEventListener('pointerdown', () => window.captainPrepareOrderAlert(), {once:true});
+    document.addEventListener('keydown', () => window.captainPrepareOrderAlert(), {once:true});
     window.captainPlayOrderAlert = function () {
       if (captainAudioContext && captainAudioContext.state === 'running') {
         const oscillator = captainAudioContext.createOscillator();
@@ -64,6 +80,7 @@
       if (navigator.vibrate) navigator.vibrate([250, 100, 250]);
     };
   </script>
+  <script src="proof_camera.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

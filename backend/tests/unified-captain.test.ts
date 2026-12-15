@@ -372,6 +372,15 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       ["at_delivery", {}],
       ["delivered", { proofType: "photo", photo: proof }],
     ] as const) {
+      if (action === "picked_up" || action === "delivered") {
+        const previousStatus = order.status;
+        assert.equal(
+          (await call(`/v1/orders/${order.id}/actions/${action}`, "POST",
+            action === "picked_up" ? { sealIntact: true } : { proofType: "photo" })).status,
+          400,
+        );
+        assert.equal(order.status, previousStatus);
+      }
       assert.equal(
         (await call(`/v1/orders/${order.id}/actions/${action}`, "POST", data))
           .status,
