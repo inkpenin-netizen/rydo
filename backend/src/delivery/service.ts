@@ -103,7 +103,7 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${c.id} FOR UPDATE`;
     const account = await tx.captainAccount.findUnique({ where: { id: c.id } });
     if (account) {
-      if (!account.active) throw new HttpError(403, 'Captain account is unavailable');
+      if (!account.active) throw new HttpError(403, 'Rider account is unavailable');
       const vehicle = account.vehicle as Record<string, unknown>, kyc = account.kyc as Record<string, unknown>;
       c = { id: account.id, name: account.name, phone: account.phone, online: account.online, vehicleNumber: String(vehicle.plate ?? ''), kycApproved: kyc.status === 'approved' };
     }
@@ -113,7 +113,7 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     if (next === 'accepted') {
       if (o.status !== 'requested' || o.assignmentDeadline <= new Date()) throw new HttpError(409, 'Order is no longer available');
       if (!c.vehicleNumber) throw new HttpError(400, 'Register your vehicle before accepting an order');
-      if (!c.online || (environment === 'live' && !c.kycApproved)) throw new HttpError(403, 'Captain must be online and approved');
+      if (!c.online || (environment === 'live' && !c.kycApproved)) throw new HttpError(403, 'Rider must be online and approved');
       const dispatch = await dispatchContext(tx, environment, c.id);
       if (!withinPickupRadius(dispatch.settings, dispatch.captain, o.pickup))
         throw new HttpError(409, 'A fresh, accurate location within the pickup radius is required to accept this order');
@@ -132,7 +132,7 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     const updated = await tx.deliveryOrder.update({ where: { id }, data, include });
     await addEvent(tx, updated, eventNames[next] ?? 'status_updated', savedPhoto?.id); return getOrder(tx, environment, id);
   }); } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new HttpError(409, 'Captain already has an active delivery'); throw error;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new HttpError(409, 'Rider already has an active delivery'); throw error;
   }
 }
 export async function expireUnassigned(db: PrismaClient) {

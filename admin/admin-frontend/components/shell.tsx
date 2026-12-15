@@ -118,7 +118,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
   const allowed = (p: string) => !p || me.data!.permissions.includes(p);
   const liveLinks = [
-    { href: "/captains", label: "App captains", icon: Users, permission: "captains.view", group: "Operations" },
+    { href: "/captains", label: "App riders", icon: Users, permission: "captains.view", group: "Operations" },
     { href: "/delivery", label: "App deliveries", icon: Package, permission: "delivery.view", group: "Operations" },
     { href: "/captain-support", label: "App support", icon: Headphones, permission: "support.view", group: "Operations" },
     { href: "/splash", label: "Splash video", icon: FileText, permission: "app-content.view", group: "Application" },
@@ -187,7 +187,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     },
     { key: "orders", label: "Orders", icon: Package, group: "Operations" },
     { key: "shops", label: "Medical shops", icon: Store, group: "Operations" },
-    { key: "captains", label: "Captains", icon: Users, group: "Operations" },
+    { key: "captains", label: "Riders", icon: Users, group: "Operations" },
     {
       key: "kyc",
       label: "KYC verification",
@@ -210,7 +210,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     },
     {
       key: "earnings",
-      label: "Captain earnings",
+      label: "Rider earnings",
       icon: Wallet,
       group: "Finance",
     },
@@ -260,7 +260,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     },
     {
       key: "app-config",
-      label: "Captain app configuration",
+      label: "Rider app configuration",
       icon: SlidersHorizontal,
       group: "Administration",
     },
@@ -425,7 +425,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Search size={16} />
                 <input
                   aria-label="Global search"
-                  placeholder="Search orders, captains, shops…"
+                  placeholder="Search orders, riders, shops…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />

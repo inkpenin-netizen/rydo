@@ -97,7 +97,7 @@ function Dashboard() {
                   Review your sessions <ArrowUpRight size={16} />
                 </Link>
                 <div className="notice">
-                  Captain and medical-shop operations are still served by the
+                  Rider and medical-shop operations are still served by the
                   existing development system. They are not connected to this
                   dashboard yet.
                 </div>

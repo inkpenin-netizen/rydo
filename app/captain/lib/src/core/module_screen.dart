@@ -676,7 +676,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     'dashboard' => [
       _hero(
         Icons.waving_hand,
-        'Good Morning, Captain!',
+        'Good Morning, Rider!',
         'Your delivery overview',
       ),
       _tile(
@@ -1014,7 +1014,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       _hero(
         Icons.account_circle,
         'My Profile',
-        'Suryaprakash S. · Captain ID: CPT1024',
+        'Suryaprakash S. · Rider ID: CPT1024',
       ),
       _tile('View / Edit Profile', 'Personal information', Icons.edit_outlined),
       _tile(
@@ -1055,13 +1055,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Logout',
         () => runApi(() async {
           await api.request('POST', '/auth/logout');
-          api.token = null;
-          api.currentOrderId = null;
+          await api.clearSession();
           if (mounted) go('login');
         }),
       ),
     ],
-    _ => [_hero(Icons.dashboard, 'Captain', 'Choose a module')],
+    _ => [_hero(Icons.dashboard, 'Rider', 'Choose a module')],
   };
 
   Widget _hero(IconData icon, String title, String subtitle) => Padding(
@@ -1703,7 +1702,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
             const Padding(
               padding: EdgeInsets.all(18),
               child: CaptainText(
-                'Captain Modules',
+                'Rider Modules',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
             ),

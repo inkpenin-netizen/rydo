@@ -34,6 +34,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     'Delhi',
     'Pune',
     'Coimbatore',
+    'Erode',
     'Other',
   ];
 

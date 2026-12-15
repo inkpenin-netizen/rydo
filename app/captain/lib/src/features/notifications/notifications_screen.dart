@@ -696,7 +696,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         ? 'No Notifications Yet'
         : 'No notifications in this category.',
     body: _filter == null
-        ? "You're all caught up, Captain! Important updates will appear here."
+        ? "You're all caught up, Rider! Important updates will appear here."
         : null,
     action: _filter == null
         ? null

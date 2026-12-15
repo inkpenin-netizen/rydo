@@ -89,6 +89,11 @@ export function captainRoutes(
     );
     next();
   });
+  r.use((req, _res, next) => {
+    if (object(owner(req).kyc).status === "approved") return next();
+    if (/^\/(?:captain\/(?:me|kyc|documents|vehicle|settings)(?:\/|$)|auth\/logout$|support(?:\/|$)|notifications(?:\/|$))/.test(req.path)) return next();
+    next(new HttpError(403, "Your rider application is awaiting admin approval"));
+  });
   r.post("/captain/location/address", rateLimit({
     windowMs: 60_000, limit: 10,
     keyGenerator: (req) => owner(req).id,
@@ -671,7 +676,7 @@ export function captainAdminRoutes(
     const saved = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${id} FOR UPDATE`;
       const c = await tx.captainAccount.findUnique({ where: { id } });
-      if (!c) throw new HttpError(404, "Captain not found");
+      if (!c) throw new HttpError(404, "Rider not found");
       const kyc = object(c.kyc);
       if (body.kycStatus === "approved") {
         if (!object(c.vehicle).plate)

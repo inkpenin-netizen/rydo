@@ -2,7 +2,10 @@ import 'order_alert.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'captain_location.dart';
+import 'session_storage_init.dart'
+    if (dart.library.js_interop) 'session_storage_init_web.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -20,15 +23,53 @@ class CaptainApiException implements Exception {
 }
 
 class CaptainApi {
-  CaptainApi._();
+  CaptainApi._() {
+    initializeSessionStorage();
+  }
 
   static final instance = CaptainApi._();
+  static const _sessionStorage = FlutterSecureStorage();
+  static const _sessionKey = 'rider_session_token';
   static const baseUrl = String.fromEnvironment(
     'CAPTAIN_API_URL',
     defaultValue: 'https://rydo-k9sq.onrender.com',
   );
 
   String? token;
+
+  Future<void> saveSession(String? value) async {
+    if (value == null || value.isEmpty) {
+      await clearSession();
+      return;
+    }
+    await _sessionStorage.write(key: _sessionKey, value: value);
+    token = value;
+  }
+
+  Future<void> clearSession() async {
+    token = null;
+    currentOrderId = null;
+    try {
+      await _sessionStorage.delete(key: _sessionKey);
+    } catch (_) {
+      // The in-memory session must still be cleared if storage is unavailable.
+    }
+  }
+
+  Future<bool> restoreSession() async {
+    try {
+      final saved = await _sessionStorage.read(key: _sessionKey);
+      if (saved == null || saved.isEmpty) return false;
+      token = saved;
+      await profile();
+      return token != null;
+    } on CaptainApiException catch (error) {
+      if (error.statusCode == 401) return false;
+      return token != null;
+    } catch (_) {
+      return token != null;
+    }
+  }
   final locationStatus = ValueNotifier<String?>(null);
   final availabilityChanges = ValueNotifier<bool?>(null);
   DateTime? _lastLocationAttempt;
@@ -145,8 +186,7 @@ class CaptainApi {
       final decoded = jsonDecode(await result.stream.bytesToString());
       if (result.statusCode >= 400) {
         if (result.statusCode == 401) {
-          token = null;
-          currentOrderId = null;
+          await clearSession();
         }
         throw CaptainApiException(
           decoded is Map
@@ -206,7 +246,7 @@ class CaptainApi {
 
   Future<void> register(Map<String, dynamic> details) async {
     final result = await request('POST', '/auth/register', details);
-    token = result?['token'] as String?;
+    await saveSession(result?['token'] as String?);
     currentOrderId = null;
   }
 
@@ -215,7 +255,7 @@ class CaptainApi {
       'identifier': identifier,
       'password': password,
     });
-    token = result?['token'] as String?;
+    await saveSession(result?['token'] as String?);
     currentOrderId = null;
   }
 
@@ -290,8 +330,7 @@ class CaptainApi {
 
   Future<void> deleteAccount() async {
     await request('DELETE', '/captain/me');
-    token = null;
-    currentOrderId = null;
+    await clearSession();
   }
 
   Future<Map<String, dynamic>?> settings() async =>

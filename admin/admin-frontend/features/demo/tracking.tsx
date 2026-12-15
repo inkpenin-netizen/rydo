@@ -413,7 +413,7 @@ export function TrackingPage() {
           <span className="eyebrow">Fleet operations</span>
           <h1>Live tracking</h1>
           <p className="muted">
-            Explore fictional captain positions and routes on a schematic map.
+            Explore fictional rider positions and routes on a schematic map.
           </p>
         </div>
         <button
@@ -426,7 +426,7 @@ export function TrackingPage() {
       </header>
       <section className="card">
         <FilterToolbar
-          search={{ label: "Find captain on map", placeholder: "Find captain...", value: search, change: updateSearch }}
+          search={{ label: "Find rider on map", placeholder: "Find rider...", value: search, change: updateSearch }}
           chips={[
             ...(city !== defaultTrackingCity ? [{ label: "City", value: city, remove: () => updateCity(defaultTrackingCity) }] : []),
             ...(status ? [{ label: "Status", value: status, remove: () => updateStatus("") }] : []),
@@ -461,7 +461,7 @@ export function TrackingPage() {
           <label>
             Status
             <select value={status} onChange={(e) => updateStatus(e.target.value)}>
-              <option value="">All captains</option>
+              <option value="">All riders</option>
               {["ONLINE", "BUSY", "OFFLINE"].map((s) => (
                 <option key={s}>{s}</option>
               ))}
@@ -490,10 +490,10 @@ export function TrackingPage() {
           {captain ? (
             <>
               <div className="row between">
-                <h2>Captain details</h2>
+                <h2>Rider details</h2>
                 <button
                   className="icon-btn"
-                  aria-label="Close captain details"
+                  aria-label="Close rider details"
                   onClick={() => setSelected("")}
                 >
                   <X size={16} />
@@ -504,7 +504,7 @@ export function TrackingPage() {
               <Status value={captain.status} />
               <dl className="detail-grid single">
                 <div>
-                  <dt>Captain</dt>
+                  <dt>Rider</dt>
                   <dd>{captain.id}</dd>
                 </div>
                 <div>
@@ -544,16 +544,16 @@ export function TrackingPage() {
                 <p className="muted">No active order</p>
               )}
               <Link className="btn" href={`/demo/captains/${captain.id}`}>
-                View captain profile
+                View rider profile
               </Link>
             </>
           ) : (
             <>
               <h2>
-                {captains.length} captains in {city}
+                {captains.length} riders in {city}
               </h2>
               <p className="muted">
-                Choose a captain to see their current assignment.
+                Choose a rider to see their current assignment.
               </p>
               {captains.map((c) => (
                 <button

@@ -95,8 +95,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (api.enabled && api.token != null) {
         await api.request('POST', '/auth/logout');
       }
-      api.token = null;
-      api.currentOrderId = null;
+      await api.clearSession();
       if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
       }

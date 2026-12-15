@@ -539,7 +539,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          hasName ? _saved('name') : context.tr('Captain Profile'),
+          hasName ? _saved('name') : context.tr('Rider Profile'),
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: _ink,

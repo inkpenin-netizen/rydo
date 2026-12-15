@@ -27,12 +27,12 @@ function RadiusForm({ settings, canManage }: { settings: Dispatch; canManage: bo
     <h3>{settings.environment === "live" ? "Live deliveries" : "Test deliveries"}</h3>
     <p>Saved: {settings.radiusEnabled ? `Within ${settings.radiusMeters / 1000} km of pickup` : "Distance filter off"}</p>
     <fieldset disabled={!canManage || save.isPending} className="stack">
-      <label><input type="checkbox" checked={enabled} onChange={event => { setSaved(false); setDraft({ enabled: event.target.checked, meters }); }} /> Only offer orders to nearby captains</label>
+      <label><input type="checkbox" checked={enabled} onChange={event => { setSaved(false); setDraft({ enabled: event.target.checked, meters }); }} /> Only offer orders to nearby riders</label>
       <label>Pickup radius (metres)
         <input aria-label={`${settings.environment} pickup radius in metres`} type="number" required min="100" max="100000" step="1" value={meters}
           onChange={event => { setSaved(false); setDraft({ enabled, meters: event.target.value }); }} />
       </label>
-      <p>{enabled ? `${Number(meters) / 1000} km straight-line distance. Fresh GPS with accuracy within 200 metres is required.` : "All otherwise eligible online captains with fresh GPS can see new orders, regardless of distance. Location access is still required."}</p>
+      <p>{enabled ? `${Number(meters) / 1000} km straight-line distance. Fresh GPS with accuracy within 200 metres is required.` : "All otherwise eligible online riders with fresh GPS can see new orders, regardless of distance. Location access is still required."}</p>
       {canManage && <button type="submit" disabled={save.isPending}>{save.isPending ? "Saving..." : "Save radius settings"}</button>}
     </fieldset>
     {save.error && <p className="error" role="alert">{save.error.message}</p>}
@@ -46,12 +46,12 @@ function Deliveries() {
   const canManage = !!me.data && (me.data.superAdmin || me.data.permissions.includes("delivery.manage"));
   return <section className="stack">
     <h1>App deliveries</h1>
-    <p>Recent partner bookings from the same database used by the Captain app.</p>
+    <p>Recent partner bookings from the same database used by the Rider app.</p>
     {data.error && <p className="error" role="alert">{data.error.message}</p>}
     {data.isPending && <p>Loading deliveries...</p>}
-    <h2>Captain pickup radius</h2>
+    <h2>Rider pickup radius</h2>
     <p>Default: 5,000 metres (5 km). Changes apply to new offers and acceptance; assigned deliveries continue. Test and live settings are separate.</p>
     {data.data?.dispatch.map(settings => <RadiusForm key={settings.environment} settings={settings} canManage={canManage} />)}
-    <div className="card" style={{ overflowX: "auto" }}><table><thead><tr><th>Booking</th><th>Environment</th><th>Captain</th><th>Status</th></tr></thead><tbody>{data.data?.orders.map(o => <tr key={o.id}><td>{o.externalOrderId}<br />{o.id}</td><td>{o.environment}</td><td>{o.captainId || "Unassigned"}</td><td>{o.status}<br />{o.failureReason}</td></tr>)}</tbody></table>{data.data?.orders.length === 0 && <p>No bookings yet.</p>}</div>
+    <div className="card" style={{ overflowX: "auto" }}><table><thead><tr><th>Booking</th><th>Environment</th><th>Rider</th><th>Status</th></tr></thead><tbody>{data.data?.orders.map(o => <tr key={o.id}><td>{o.externalOrderId}<br />{o.id}</td><td>{o.environment}</td><td>{o.captainId || "Unassigned"}</td><td>{o.status}<br />{o.failureReason}</td></tr>)}</tbody></table>{data.data?.orders.length === 0 && <p>No bookings yet.</p>}</div>
   </section>;
 }

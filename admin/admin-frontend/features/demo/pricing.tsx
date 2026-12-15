@@ -187,7 +187,7 @@ export function PricingPage() {
                 <strong>{money(calc.data.total)}</strong>
               </div>
               <div className="row between">
-                <span>Captain share</span>
+                <span>Rider share</span>
                 <strong>{money(calc.data.captainEarning)}</strong>
               </div>
               <div className="row between muted">

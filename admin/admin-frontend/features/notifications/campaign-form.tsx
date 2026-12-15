@@ -404,7 +404,7 @@ export function CampaignForm({
           <label>
             Target application
             <select {...register("application")}>
-              <option value="CAPTAIN">Captain app</option>
+              <option value="CAPTAIN">Rider app</option>
               <option value="MEDICAL">Medical shop app</option>
             </select>
           </label>

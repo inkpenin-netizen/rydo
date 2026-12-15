@@ -220,7 +220,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         ),
                         const SizedBox(height: 4),
                         CaptainText(
-                          '${widget.profile?['name'] ?? (widget.demo ? 'Suryaprakash S.' : 'Captain')}',
+                          '${widget.profile?['name'] ?? (widget.demo ? 'Suryaprakash S.' : 'Rider')}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

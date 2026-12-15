@@ -66,7 +66,7 @@ class _CaptainAppState extends State<CaptainApp> {
         locale: locale,
         supportedLocales: captainLanguages.keys,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        title: 'MediRoute Captain',
+        title: 'MediRoute Rider',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
@@ -86,6 +86,7 @@ class _CaptainAppState extends State<CaptainApp> {
         home: widget.showSplash
             ? const SplashScreen()
             : const OnboardingScreen(),
+        initialRoute: '/',
         onGenerateRoute: (settings) {
           final WidgetBuilder? builder = switch (settings.name) {
             '/welcome' => (_) => const WelcomeScreen(),

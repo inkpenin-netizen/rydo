@@ -31,7 +31,7 @@ export function bridgeRoutes(db: PrismaClient) {
     const raw = (req as Request & { rawBody: string }).rawBody;
     const expected = sign(secret(`DELIVERY_${body.environment.toUpperCase()}_BRIDGE_SECRET`), `${timestamp}.${nonce}.${hash(raw)}`);
     if (!equal(signature, expected)) throw new HttpError(401, 'Invalid bridge signature');
-    if (body.environment === 'live' && (process.env.URPHARMACY_LIVE_ENABLED !== 'true' || process.env.DELIVERY_LIVE_BRIDGE_ENABLED !== 'true')) throw new HttpError(503, 'Live captain bridge is disabled');
+    if (body.environment === 'live' && (process.env.URPHARMACY_LIVE_ENABLED !== 'true' || process.env.DELIVERY_LIVE_BRIDGE_ENABLED !== 'true')) throw new HttpError(503, 'Live rider bridge is disabled');
     try { await db.deliveryBridgeNonce.create({ data: { id: `${body.environment}:${nonce}`, expiresAt: new Date(Date.now() + 120000) } }); }
     catch (error) { if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new HttpError(409, 'Bridge request replayed'); throw error; }
     if (body.operation === 'list') { res.json((await listForCaptain(db, body.environment, body.captain)).map(captainOrder)); return; }

@@ -17,7 +17,7 @@ class AuthBrand extends StatelessWidget {
         semanticLabel: 'Pickus',
       ),
       const Text(
-        'Captain App',
+        'Rider App',
         style: TextStyle(color: AppPalette.navy, fontSize: 14),
       ),
     ],

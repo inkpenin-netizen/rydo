@@ -334,6 +334,13 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       ).status,
       200,
     );
+    assert.equal((await (await call("/v1/captain/me")).json()).kyc.status, "submitted");
+    assert.equal((await call("/v1/dashboard")).status, 403);
+    assert.equal((await call("/v1/orders?status=requested")).status, 403);
+    assert.equal(
+      (await call("/v1/captain/availability", "PATCH", { online: true })).status,
+      403,
+    );
     assert.equal(
       (
         await call(

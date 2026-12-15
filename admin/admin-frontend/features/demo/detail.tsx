@@ -292,7 +292,7 @@ export function DetailPage({
                     module="captains"
                     id={String(row.fields.captainId)}
                   >
-                    View captain profile
+                    View rider profile
                   </RecordLink>
                 )}
                 {orders.length > 0 &&

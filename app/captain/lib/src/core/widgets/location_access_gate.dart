@@ -135,7 +135,7 @@ class _LocationAccessGateState extends State<LocationAccessGate>
                             ),
                             const SizedBox(height: 12),
                             const Text(
-                              'Keep device location on and allow location access while using the Captain app. New orders are paused when location is unavailable. After restoring access, go online again to receive orders.',
+                              'Keep device location on and allow location access while using the Rider app. New orders are paused when location is unavailable. After restoring access, go online again to receive orders.',
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 16),

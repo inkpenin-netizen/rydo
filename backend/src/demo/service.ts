@@ -325,7 +325,8 @@ export function act(
   const definition = moduleFor(module),
     row = find(data, module, id),
     note = input.note?.trim() ?? "";
-  if (!definition?.actions.includes(input.action))
+  if (!definition?.actions.includes(input.action) &&
+      !(input.action === "Assign captain" && definition?.actions.includes("Assign rider")))
     throw new HttpError(400, "Unsupported action");
   if (input.action === "Add note") {
     if (!note) throw new HttpError(400, "Enter a note");
@@ -352,7 +353,7 @@ export function act(
         pickupLng: shop.fields.lng,
       });
       row.status = "SHOP_ASSIGNED";
-    } else if (input.action === "Assign captain") {
+    } else if (input.action === "Assign rider" || input.action === "Assign captain") {
       requireState(row, ["READY_FOR_PICKUP", "CAPTAIN_ASSIGNED"]);
       const captain = target("captains");
       if (
@@ -360,7 +361,7 @@ export function act(
         captain.fields.kycStatus !== "APPROVED" ||
         !["ONLINE", "BUSY"].includes(captain.status)
       )
-        forbidden("Choose an online, KYC-approved captain in this city");
+        forbidden("Choose an online, KYC-approved rider in this city");
       if (
         data.modules.orders.some(
           (o) =>
@@ -369,9 +370,9 @@ export function act(
             !terminal.includes(o.status),
         )
       )
-        forbidden("Captain already has an active package");
+        forbidden("Rider already has an active package");
       if (captain.status === "BUSY" && row.fields.captainId !== captain.id)
-        forbidden("Captain is unavailable");
+        forbidden("Rider is unavailable");
       const old = row.fields.captainId;
       if (old && old !== captain.id)
         find(data, "captains", String(old)).status = "ONLINE";
@@ -384,7 +385,7 @@ export function act(
     } else if (input.action === "Advance order") {
       const next = nextOrder[row.status];
       if (!next)
-        forbidden("Assign a shop/captain or use the exception workflow first");
+        forbidden("Assign a shop or rider, or use the exception workflow first");
       if (["PICKUP_VERIFIED", "DELIVERY_VERIFIED"].includes(next)) {
         if (input.proofCode !== "123456")
           throw new HttpError(
@@ -484,12 +485,12 @@ export function act(
       ["Go online", "Reactivate"].includes(input.action) &&
       row.fields.kycStatus !== "APPROVED"
     )
-      forbidden("Approve mandatory KYC before activating a captain");
+      forbidden("Approve mandatory KYC before activating a rider");
     if (
       input.action === "Go online" &&
       ["SUSPENDED", "BLOCKED"].includes(row.status)
     )
-      forbidden("Reactivate the captain first");
+      forbidden("Reactivate the rider first");
     row.status = (
       {
         "Go online": "ONLINE",
@@ -687,7 +688,7 @@ export function act(
         audience === "All medical shops"
           ? data.modules.shops.filter((s) => s.status === "ACTIVE").length
           : data.modules.captains.filter((c) =>
-              audience === "Online captains"
+              audience === "Online riders"
                 ? c.status === "ONLINE"
                 : audience === "Pending KYC"
                   ? c.fields.kycStatus !== "APPROVED"
