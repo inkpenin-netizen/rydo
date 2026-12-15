@@ -585,34 +585,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   List<Widget> _content() => switch (widget.id) {
     'login' => [
-      _hero(
-        Icons.phone_android,
-        'Welcome Back',
-        'Enter your mobile number to continue',
-      ),
-      _field('Mobile number', '98765 43210', phone, TextInputType.phone),
-      _button(
-        'Send OTP',
-        () => runApi(() async {
-          final code = await api.sendOtp(phone.text);
-          if (mounted) {
-            setState(() => selected = 'otp');
-            if (code != null) {
-              message(context.tr('Development OTP: {code}', {'code': code}));
-            }
-          }
-        }),
-      ),
-      if (selected == 'otp') ...[
-        _field('Enter OTP', '4 digit code', otp, TextInputType.number),
-        _button(
-          'Verify & Continue',
-          () => runApi(() async {
-            await api.verifyOtp(phone.text, otp.text);
-            if (mounted) go('registration');
-          }),
-        ),
-      ],
+      _hero(Icons.person, 'Welcome Back', 'Enter your credentials'),
+      _button('Continue', () => Navigator.of(context).pushNamed('/login')),
     ],
     'registration' => [
       _hero(

@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:http/http.dart' as http;
-import 'package:firebase_auth/firebase_auth.dart';
-import 'firebase_phone_auth.dart';
 
 class CaptainApiException implements Exception {
   const CaptainApiException(
@@ -22,7 +20,6 @@ class CaptainApi {
   CaptainApi._();
 
   static final instance = CaptainApi._();
-  final _phoneAuth = FirebasePhoneAuth();
   static const baseUrl = String.fromEnvironment(
     'CAPTAIN_API_URL',
     defaultValue: 'https://rydo-k9sq.onrender.com',
@@ -79,18 +76,6 @@ class CaptainApi {
     }
   }
 
-  Future<String?> sendOtp(String phone) async {
-    if (!enabled) return null;
-    try {
-      await _phoneAuth.sendCode(phone);
-      return null;
-    } on FirebaseAuthException catch (error) {
-      throw CaptainApiException(
-        error.message ?? 'Could not send OTP. Try again.',
-      );
-    }
-  }
-
   Future<String> uploadKycDocument(
     String kind,
     List<int> bytes,
@@ -124,22 +109,8 @@ class CaptainApi {
     }
   }
 
-  Future<void> verifyOtp(
-    String phone,
-    String code, {
-    bool existingOnly = false,
-  }) async {
-    if (!enabled) return;
-    final String idToken;
-    try {
-      idToken = await _phoneAuth.verifyCode(phone, code);
-    } on FirebaseAuthException catch (error) {
-      throw CaptainApiException(error.message ?? 'Invalid OTP. Try again.');
-    }
-    final result = await request('POST', '/auth/firebase', {
-      'idToken': idToken,
-      'existingOnly': existingOnly,
-    });
+  Future<void> register(Map<String, dynamic> details) async {
+    final result = await request('POST', '/auth/register', details);
     token = result?['token'] as String?;
     currentOrderId = null;
   }

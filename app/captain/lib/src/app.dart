@@ -7,7 +7,6 @@ import 'core/app_palette.dart';
 import 'core/widgets/welcome_layout.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/login/login_screen.dart';
-import 'features/login/phone_verification_screen.dart';
 import 'features/registration/registration_screen.dart';
 import 'features/kyc/kyc_screen.dart';
 import 'features/vehicle/vehicle_screen.dart';
@@ -83,7 +82,7 @@ class _CaptainAppState extends State<CaptainApp> {
             '/language' => (_) => const LanguageScreen(),
             '/new-rider' ||
             '/registration' => (_) => const RegistrationScreen(),
-            '/verify-existing-phone' => (_) => const PhoneVerificationScreen(),
+            '/verify-existing-phone' => (_) => const LoginScreen(),
             '/new-credentials' => (_) => const LoginScreen(
               setupDestination: '/kyc',
             ),
