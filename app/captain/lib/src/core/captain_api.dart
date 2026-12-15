@@ -70,6 +70,7 @@ class CaptainApi {
       return token != null;
     }
   }
+
   final locationStatus = ValueNotifier<String?>(null);
   final availabilityChanges = ValueNotifier<bool?>(null);
   DateTime? _lastLocationAttempt;
@@ -135,12 +136,20 @@ class CaptainApi {
         locationStatus.value = config['radiusEnabled'] == true
             ? 'Nearby orders: within ${(config['radiusMeters'] as num) / 1000} km of pickup.'
             : 'Location active. Pickup distance filter is off.';
-      } catch (_) {
+      } catch (error) {
         if (session != token) return;
         locationStatus.value =
             'Nearby orders paused. Enable precise GPS and refresh your location.';
-        await request('DELETE', '/captain/location');
+        try {
+          await request('DELETE', '/captain/location');
+        } catch (_) {
+          // Preserve the original failure when clearing stale location fails.
+        }
         if (goingOnline) {
+          if (error is CaptainApiException) rethrow;
+          if (error is StateError) {
+            throw CaptainApiException(error.message.toString());
+          }
           throw const CaptainApiException(
             'Enable precise GPS and allow location access to go online.',
           );
@@ -276,9 +285,6 @@ class CaptainApi {
 
   Future<Map<String, dynamic>?> dashboard() async =>
       (await request('GET', '/dashboard')) as Map<String, dynamic>?;
-
-  Future<Map<String, dynamic>?> earnings() async =>
-      (await request('GET', '/earnings')) as Map<String, dynamic>?;
 
   Future<Map<String, dynamic>?> wallet() async =>
       (await request('GET', '/wallet')) as Map<String, dynamic>?;

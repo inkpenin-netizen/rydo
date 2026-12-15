@@ -6,6 +6,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('availability slider ignores repeated input while updating', (tester) async {
+    var changes = 0;
+    await tester.pumpWidget(MaterialApp(home: HomeDashboardView(
+      online: false,
+      demo: true,
+      changingAvailability: true,
+      onAvailability: (_) => changes++,
+      navigate: (_) {},
+      refresh: () async {},
+    )));
+    final updating = find.text('Updating availability...');
+    await tester.ensureVisible(updating);
+    await tester.tap(updating);
+    await tester.drag(updating, const Offset(300, 0));
+    await tester.pump();
+    expect(changes, 0);
+    expect(find.text('Inactive'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('approval status explains pending and rejected registrations', (tester) async {
     for (final status in ['pending', 'rejected', 'approved']) {
       await tester.pumpWidget(MaterialApp(home: HomeDashboardView(

@@ -39,10 +39,14 @@ Future<Position> readCaptainPosition({bool requestPermission = false}) async {
       timeLimit: Duration(seconds: 15),
     ),
   );
-  if (position.accuracy > 200 ||
-      DateTime.now().difference(position.timestamp).inSeconds > 120) {
+  if (position.accuracy > 200) {
     throw StateError(
-      'GPS is not accurate enough. Move outdoors and try again.',
+      'Location accuracy is ${position.accuracy.round()} m. Going online requires accuracy within 200 m. Enable precise location or try a GPS-enabled phone.',
+    );
+  }
+  if (DateTime.now().difference(position.timestamp).inSeconds > 120) {
+    throw StateError(
+      'Location is out of date. Refresh your location and try again.',
     );
   }
   return position;

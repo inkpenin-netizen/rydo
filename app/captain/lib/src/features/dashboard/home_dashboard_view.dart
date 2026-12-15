@@ -52,9 +52,11 @@ class HomeDashboardView extends StatefulWidget {
     this.offer,
     this.unreadNotifications = 0,
     this.bottomClearance,
+    this.changingAvailability = false,
   });
 
   final bool online, demo;
+  final bool changingAvailability;
   final ValueChanged<bool> onAvailability;
   final ValueChanged<String> navigate;
   final Future<void> Function() refresh;
@@ -166,6 +168,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         const SizedBox(height: 16),
                         _AvailabilitySlider(
                           online: widget.online,
+                          busy: widget.changingAvailability,
                           onChanged: widget.onAvailability,
                         ),
                         const SizedBox(height: 16),
@@ -230,6 +233,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                             height: 1.08,
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        _RiderStatusBadge(online: widget.online),
                       ],
                     ),
                   ),
@@ -392,7 +397,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             ),
           ),
           child: InkWell(
-            onTap: () => widget.navigate('earnings'),
+            onTap: () => widget.navigate('wallet'),
             child: CustomPaint(
               painter: const _EarningsWaves(),
               child: Padding(
@@ -454,6 +459,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   Widget _activeOrder() {
     final order = widget.order;
     final minutes = order?['estimatedMinutes'];
+    final fare = order?['fee'];
     final status = order?['status'];
     final orderId = order?['id'] as String?;
     final stage = switch (status) {
@@ -505,12 +511,16 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              if (minutes != null || distance != null) ...[
+              if (fare is num || minutes != null || distance != null) ...[
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
                   children: [
+                    if (fare is num)
+                      _orderMetric(Icons.payments_outlined, 'Fare: ₹{amount}', {
+                        'amount': fare.toStringAsFixed(2),
+                      }),
                     if (minutes != null)
                       _orderMetric(Icons.schedule, '{minutes} min', {
                         'minutes': '$minutes',
@@ -689,11 +699,83 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 }
 
+class _RiderStatusBadge extends StatelessWidget {
+  const _RiderStatusBadge({required this.online});
+
+  final bool online;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = online ? const Color(0xFF157347) : _offlineRed;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 320);
+    final status = context.tr(online ? 'Online' : 'Offline');
+    return Semantics(
+      label: status,
+      liveRegion: true,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: status,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeInOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: online ? const Color(0xFFE6F6ED) : const Color(0xFFFCECEF),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: color.withValues(alpha: .22)),
+          ),
+          child: AnimatedSize(
+            duration: duration,
+            curve: Curves.easeInOutCubic,
+            child: AnimatedSwitcher(
+              duration: duration,
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: .85, end: 1).animate(animation),
+                  child: child,
+                ),
+              ),
+              child: Row(
+                key: ValueKey(online),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.circle, size: 8, color: color),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: CaptainText(
+                      online ? 'Active' : 'Inactive',
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AvailabilitySlider extends StatefulWidget {
-  const _AvailabilitySlider({required this.online, required this.onChanged});
+  const _AvailabilitySlider({
+    required this.online,
+    required this.onChanged,
+    this.busy = false,
+  });
 
   final bool online;
   final ValueChanged<bool> onChanged;
+  final bool busy;
 
   @override
   State<_AvailabilitySlider> createState() => _AvailabilitySliderState();
@@ -703,6 +785,7 @@ class _AvailabilitySliderState extends State<_AvailabilitySlider> {
   double _progress = 0;
 
   void _finish({required bool commit}) {
+    if (widget.busy) return;
     setState(() => _progress = 0);
     if (commit) widget.onChanged(!widget.online);
   }
@@ -712,16 +795,24 @@ class _AvailabilitySliderState extends State<_AvailabilitySlider> {
     builder: (context, constraints) {
       final thumbWidth = constraints.maxWidth * .19;
       final travel = constraints.maxWidth - thumbWidth - 6;
-      final action = context.tr(widget.online ? 'Go Offline' : 'Go Online');
+      final action = context.tr(
+        widget.busy
+            ? 'Updating availability...'
+            : widget.online
+            ? 'Go Offline'
+            : 'Go Online',
+      );
       final background = widget.online ? _offlineRed : _accent;
       final foreground = widget.online ? Colors.white : _ink;
       return Semantics(
         button: true,
+        enabled: !widget.busy,
         label: action,
         onTap: () => _finish(commit: true),
         excludeSemantics: true,
         child: GestureDetector(
           onHorizontalDragUpdate: (details) {
+            if (widget.busy) return;
             if (travel <= 0) return;
             setState(() {
               _progress = (_progress + details.delta.dx / travel).clamp(0, 1);
@@ -749,7 +840,9 @@ class _AvailabilitySliderState extends State<_AvailabilitySlider> {
                           opacity: 1 - _progress,
                           duration: const Duration(milliseconds: 80),
                           child: CaptainText(
-                            widget.online
+                            widget.busy
+                                ? 'Updating availability...'
+                                : widget.online
                                 ? 'Swipe to Go Offline'
                                 : 'Swipe to Go Online',
                             textAlign: TextAlign.center,

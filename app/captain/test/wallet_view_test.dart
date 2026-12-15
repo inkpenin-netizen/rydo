@@ -25,11 +25,15 @@ void main() {
           await tester.pumpWidget(wallet());
           await tester.pumpAndSettle();
           expect(find.text('Wallet & Payout'), findsOneWidget);
+          expect(find.text("Today's Earnings"), findsOneWidget);
+          expect(find.text('₹72.50'), findsOneWidget);
           expect(find.text('₹1,250.00'), findsOneWidget);
           expect(
             find.text('Bank payouts are currently unavailable'),
             findsOneWidget,
           );
+          await tester.drag(find.byType(CustomScrollView), const Offset(0, -220));
+          await tester.pumpAndSettle();
           expect(find.text('December 2026'), findsOneWidget);
           expect(find.textContaining('+ ₹1,000.00'), findsOneWidget);
           expect(find.text('ORD-WALLET'), findsOneWidget);
@@ -84,6 +88,7 @@ void main() {
           }
           return json({
             'balancePaise': 125000,
+            'todayEarnedPaise': 7250,
             'totalEarnedPaise': 125000,
             'months': [
               {'month': '2026-12', 'earnedPaise': 100000, 'count': 4},
