@@ -7,11 +7,11 @@ import { listForCaptain } from '../src/delivery/service.js';
 
 test('manual demo orders publish once to test deliveries and remain hidden from live captains', async () => {
  const workspace=seedWorkspace();
- const row=saveRecord(workspace,'orders',null,{name:'App test',customer:'Test customer',city:'Chennai',area:'Central',paymentMethod:'PREPAID',amount:19900,distanceKm:4,package:'Test parcel'},'Test admin');
+ const row=saveRecord(workspace,'orders',null,{name:'App test',customer:'Test customer',city:'Erode',area:'Central',paymentMethod:'PREPAID',amount:19900,distanceKm:4,package:'Test parcel'},'Test admin');
  const quotes:any[]=[]; const orders:any[]=[];
  const db:any={
-  deliveryDispatchSettings: { findUnique: async () => ({ radiusEnabled: false, radiusMeters: 5000 }) },
-  captainAccount: { findUnique: async () => ({ latitude: 13, longitude: 80, locationAccuracy: 10, locationUpdatedAt: new Date() }) },
+  deliveryDispatchSettings: { findUnique: async () => ({ radiusEnabled: true, radiusMeters: 5000 }) },
+  captainAccount: { findUnique: async () => ({ latitude: 11.341, longitude: 77.7172, locationAccuracy: 10, locationUpdatedAt: new Date() }) },
   deliveryQuote:{create:async({data}:any)=>{const q={id:'quote-1',...data};quotes.push(q);return q;}},
   deliveryOrder:{
    findUnique:async({where}:any)=>where.activeCaptainKey ? null : orders.find(o=>o.environment===where.environment_externalOrderId.environment&&o.externalOrderId===where.environment_externalOrderId.externalOrderId),
@@ -27,6 +27,8 @@ test('manual demo orders publish once to test deliveries and remain hidden from 
  assert.equal(orders[0].environment,'test');assert.equal(quotes[0].farePaise,19900);assert.equal(quotes[0].captainFeePaise,15920);
  assert.equal(quotes[0].captainFeePaise / 100,159.20);
  assert.equal(orders[0].externalOrderId,`demo:${row.id}`);
+ assert.equal(orders[0].pickup.latitude,11.341);
+ assert.equal(orders[0].pickup.longitude,77.7172);
  const captain={id:'captain-1',name:'Captain',phone:'+919876543210',vehicleNumber:'TEST123',online:true,kycApproved:false};
  assert.equal((await listForCaptain(db,'test',captain)).length,1);
  assert.equal((await listForCaptain(db,'test',{...captain,online:false})).length,0);

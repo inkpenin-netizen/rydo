@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Admin } from "../../../lib/api";
 import { Guard } from "../../../components/shell";
+import { CreateAppOrder } from "../../../features/create-app-order";
 
 type Order = { id: string; externalOrderId: string; environment: string; status: string; captainId: string | null; failureReason: string | null };
 type Dispatch = { environment: string; radiusEnabled: boolean; radiusMeters: number };
@@ -47,6 +48,8 @@ function Deliveries() {
   return <section className="stack">
     <h1>App deliveries</h1>
     <p>Recent partner bookings from the same database used by the Rider app.</p>
+    <p>To receive an order on your phone: sign in with an approved rider account, enable GPS, go online, and stay within the pickup radius. Manually created sandbox orders appear only when the backend rider environment is test; seeded demo history stays separate.</p>
+    {canManage && <CreateAppOrder />}
     {data.error && <p className="error" role="alert">{data.error.message}</p>}
     {data.isPending && <p>Loading deliveries...</p>}
     <h2>Rider pickup radius</h2>

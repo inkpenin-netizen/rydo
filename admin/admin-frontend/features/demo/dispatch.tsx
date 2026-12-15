@@ -61,7 +61,7 @@ export function DispatchPage() {
               onChange={(e) => setCity(e.target.value)}
             >
               <option value="">All cities</option>
-              {["Chennai", "Coimbatore", "Madurai"].map((c) => (
+              {["Chennai", "Coimbatore", "Madurai", "Erode"].map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>

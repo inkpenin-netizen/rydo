@@ -40,7 +40,7 @@ export function demoRoutes(
           .string()
           .regex(/^\d{4}-\d{2}-\d{2}$/)
           .optional(),
-        city: z.enum(["Chennai", "Coimbatore", "Madurai"]).optional(),
+        city: z.enum(["Chennai", "Coimbatore", "Madurai", "Erode"]).optional(),
         shopId: z.string().max(100).optional(),
         captainId: z.string().max(100).optional(),
       })

@@ -21,7 +21,7 @@ const select = (key: string, label: string, options: string[]): Field => ({
   required: true,
 });
 const note: Field = { key: "notes", label: "Notes", type: "textarea" };
-const city = select("city", "City", ["Chennai", "Coimbatore", "Madurai"]);
+const city = select("city", "City", ["Chennai", "Coimbatore", "Madurai", "Erode"]);
 const amount = money("amount", "Amount (INR)");
 const define = (
   key: string,

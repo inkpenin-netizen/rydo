@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
 import { HttpError } from '../errors.js';
-import { apiEnvironment, captainInput, equal, hash, secret, sign, partnerConfig, type Environment } from './config.js';
+import { apiEnvironment, bookingInput, quoteInput, captainInput, equal, hash, secret, sign, partnerConfig, type Environment } from './config.js';
 import { book, cancel, captainOrder, createQuote, getOrder, listForCaptain, move, partnerOrder, partnerStatus } from './service.js';
 import { dispatchInput, dispatchSettings } from './dispatch.js';
 type PartnerRequest = Request & { environment?: Environment };
@@ -67,8 +67,20 @@ const pricingInput = z.object({
   perKmPaise: z.number().int().min(0).max(100000), minimumFeePaise: z.number().int().min(0).max(1000000),
   commissionPercent: z.number().min(0).max(100), nightChargePaise: z.number().int().min(0).max(100000), taxIncluded: z.boolean(),
 }).strict().refine(v => !v.enabled || v.taxIncluded, { message: 'Enabled rates must include tax' });
-export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) => RequestHandler) {
+export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) => RequestHandler, environment: Environment = 'live') {
   const r = Router();
+  // Admin bookings use the same pricing, validation and dispatch as partner orders.
+  r.post('/quote', permission('delivery.manage'), async (req, res) => {
+    res.status(201).json(await createQuote(db, environment, quoteInput.parse(req.body)));
+  });
+  r.post('/orders', permission('delivery.manage'), async (req, res) => {
+    const result = await book(db, environment, bookingInput.parse(req.body));
+    res.status(result.created ? 201 : 200).json({
+      id: result.order.id, externalOrderId: result.order.externalOrderId,
+      environment: result.order.environment, status: result.order.status,
+      expiresAt: result.order.assignmentDeadline,
+    });
+  });
   r.get('/', permission('delivery.view'), async (_req, res) => {
     const [pricing, orders, pending, failed] = await Promise.all([
       db.deliveryPricing.findMany(), db.deliveryOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, externalOrderId: true, environment: true, captainId: true, status: true, failureReason: true, createdAt: true } }),
