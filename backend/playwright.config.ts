@@ -28,7 +28,6 @@ export default defineConfig({
         NODE_ENV: "test",
         PORT: "4100",
         FIREBASE_ENABLED: "false",
-        DEMO_MODE: "false",
       },
     },
     {

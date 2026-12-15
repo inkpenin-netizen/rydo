@@ -4,7 +4,7 @@ import { createApp } from "./app.js";
 import { checkConnections } from "./connections.js";
 import { errorCode, logEvent } from "./logger.js";
 const db = database();
-logEvent("info", "api.starting", { environment: config.NODE_ENV, demoMode: config.DEMO_MODE === "true" });
+logEvent("info", "api.starting", { environment: config.NODE_ENV });
 try {
   await db.$connect();
   await checkConnections(db);
@@ -13,7 +13,10 @@ try {
   process.exit(1);
 }
 const server = createApp(db, config).listen(config.PORT, () =>
-  logEvent("info", "api.listening", { port: config.PORT, adminOrigin: config.ADMIN_ORIGIN }),
+  logEvent("info", "api.listening", {
+    port: config.PORT,
+    adminOrigin: config.ADMIN_ORIGIN,
+  }),
 );
 server.on("error", (error) => {
   logEvent("error", "api.listen_failed", { code: errorCode(error) });

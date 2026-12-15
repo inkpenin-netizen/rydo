@@ -10,7 +10,6 @@ const schema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4100),
-  DEMO_MODE: z.enum(["true", "false"]).default("false"),
 });
 export const config = schema.parse(process.env);
 if (

@@ -18,7 +18,6 @@
     "provision-mobile": "tsx src/provision-mobile.ts",
     "format": "prettier --write src tests prisma.config.ts",
     "test:e2e": "playwright test",
-    "test:e2e:demo": "playwright test --config playwright.demo.config.ts",
     "worker:delivery": "tsx src/delivery/worker.ts"
   },
   "dependencies": {

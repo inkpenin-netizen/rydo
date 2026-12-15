@@ -31,7 +31,6 @@ import {
 } from "./notifications/mobile.js";
 import { mediaRoutes } from "./notifications/media.js";
 import { openapi } from "./openapi.js";
-import { demoRoutes } from "./demo/routes.js";
 import { randomUUID } from "node:crypto";
 import { logEvent, errorCode } from "./logger.js";
 import { captainAuthRoutes } from "./captain-auth.js";
@@ -41,7 +40,6 @@ type Config = {
   JWT_SECRET: string;
   ADMIN_ORIGIN: string;
   NODE_ENV: string;
-  DEMO_MODE?: string;
   CAPTAIN_DELIVERY_ENVIRONMENT?: "test" | "live";
   MOBILE_ORIGIN?: string;
 };
@@ -67,8 +65,6 @@ const log = (
 ) => db.auditLog.create({ data: { actorId, action, resourceId, details } });
 
 export function createApp(db: PrismaClient, config: Config) {
-  if (config.DEMO_MODE === "true" && config.NODE_ENV === "production")
-    throw new Error("Demo mode must not run in production");
   const app = express();
   const secure = config.NODE_ENV === "production";
   const cookie = {
@@ -290,10 +286,6 @@ export function createApp(db: PrismaClient, config: Config) {
   app.use("/api/admin/splash", splashRoutes(db, requirePermission));
   app.use("/api/admin", mediaRoutes(db, requirePermission));
   app.use(
-    "/api/demo",
-    demoRoutes(db, config.DEMO_MODE === "true", requirePermission),
-  );
-  app.use(
     "/api/admin/notifications",
     notificationRoutes(db, requirePermission),
   );
@@ -371,12 +363,6 @@ export function createApp(db: PrismaClient, config: Config) {
         activeAdmins,
         roles,
         sessions,
-        integrations: [
-          { name: "Firebase Cloud Messaging", status: "pending" },
-          { name: "Google Maps", status: "pending" },
-          { name: "External orders", status: "pending" },
-        ],
-        phase: "Administration foundation",
       });
     },
   );

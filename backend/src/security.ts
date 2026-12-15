@@ -12,8 +12,6 @@ export const permissions = [
   "app-content.view",
   "app-content.manage",
   "dashboard.view",
-  "demo.view",
-  "demo.manage",
   "admins.view",
   "admins.create",
   "admins.edit",

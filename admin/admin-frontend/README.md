@@ -2,8 +2,8 @@
 
 Uses the same backend as the Captain app. Set NEXT_PUBLIC_API_URL to
 https://rydo-k9sq.onrender.com (or http://localhost:4100 for local development).
-App captains, App deliveries and App support show actual PostgreSQL records;
-Demo workspace pages remain separate synthetic data. Apply backend migrations
+App captains, App deliveries and App support show actual PostgreSQL records.
+Demo pages and sample-data generation have been removed. Apply backend migrations
 and grant captains/support permissions to non-Super Admin roles as required.
 
 Next.js App Router, strict TypeScript, Tailwind, React Hook Form, TanStack Query/Table and Lucide. Uses the Pickus white/cyan/mint/deep-blue palette and responsive navigation.
@@ -14,7 +14,7 @@ Next.js App Router, strict TypeScript, Tailwind, React Hook Form, TanStack Query
 
 For a build, set the API URL **before** `npm run build`, then run `npm start`. Browser API requests use HTTP-only cookies and include credentials. Dashboard and API must share a site because cookies use SameSite=Strict; production requires HTTPS. Server authorization is authoritative; hiding links is only UI behavior.
 
-Available routes: login, administration overview, admin management, roles, audit, account/password/session management, notification list, creation/preview and campaign details/actions. Operational modules are intentionally absent until they have real backend workflows. The dashboard exposes actual administration counts, not fabricated delivery statistics.
+Available routes: login, administration overview, admin management, roles, audit, account/password/session management, notification list, creation/preview and campaign details/actions. Captain, delivery and support pages use the shared backend. The dashboard exposes actual administration counts, not fabricated delivery statistics.
 
 Notification drafts can be prepared while Firebase/storage are pending. Uploads, sending and scheduling report configuration failures. The preview is illustrative: notification appearance and actions vary by device. Manual campaign imagery must not contain sensitive medical or identity data.
 
