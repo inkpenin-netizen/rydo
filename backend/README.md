@@ -26,8 +26,10 @@ the existing MobileAccount/campaign tables, linked by the verified Firebase UID.
    GOOGLE_APPLICATION_CREDENTIALS to /etc/secrets/<your-file>.json.
 4. Set ADMIN_ORIGIN to the exact dashboard origin. Set NEXT_PUBLIC_API_URL in
    the admin frontend to this same API URL. Host dashboard and API on same-site
-   domains for the existing strict cookie authentication. Set MOBILE_ORIGIN only
-   for an exact Flutter web origin; native Android/iOS do not need an Origin.
+   domains for the existing strict cookie authentication. Captain routes under
+   /api/v1 allow browser origins without cookies and use bearer authentication;
+   Flutter web development ports do not require MOBILE_ORIGIN configuration.
+   MOBILE_ORIGIN remains available for other existing mobile browser routes.
 5. Set CAPTAIN_DELIVERY_ENVIRONMENT=live for real orders. An isolated test
    deployment may use test; the phone cannot select this environment. Configure
    delivery pricing, partner keys, DELIVERY_PUBLIC_URL and DELIVERY_LINK_SECRET
