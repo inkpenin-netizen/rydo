@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'proof_camera.dart';
+import 'media_access.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'captain_locale.dart';
@@ -45,6 +46,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
         return;
       }
       if (mounted) setState(() => proofPhoto = bytes);
+    } on PlatformException catch (error) {
+      if (mounted) {
+        if (isMediaPermissionError(error)) {
+          await showMediaAccessHelp(context);
+        } else {
+          message('Could not open camera. Please try again.');
+        }
+      }
     } catch (_) {
       if (mounted) message('Allow camera permission and try again.');
     } finally {
@@ -159,6 +168,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   @override
   void initState() {
     super.initState();
+    api.availabilityChanges.addListener(_availabilityChanged);
     if (widget.id == 'dashboard' || widget.id == 'availability') {
       runApi(() async {
         final data = await api.dashboard();
@@ -248,6 +258,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   @override
   void dispose() {
+    api.availabilityChanges.removeListener(_availabilityChanged);
     orderTimer?.cancel();
     notificationTimer?.cancel();
     alertTimer?.cancel();
@@ -431,6 +442,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
       }
     } finally {
       _refreshingPackages = false;
+    }
+  }
+
+  void _availabilityChanged() {
+    final value = api.availabilityChanges.value;
+    if (mounted && value != null) {
+      setState(() => online = value);
+      _syncAlert();
     }
   }
 

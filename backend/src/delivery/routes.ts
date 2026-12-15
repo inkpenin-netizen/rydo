@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import { HttpError } from '../errors.js';
 import { apiEnvironment, captainInput, equal, hash, secret, sign, partnerConfig, type Environment } from './config.js';
 import { book, cancel, captainOrder, createQuote, getOrder, listForCaptain, move, partnerOrder, partnerStatus } from './service.js';
+import { dispatchInput, dispatchSettings } from './dispatch.js';
 type PartnerRequest = Request & { environment?: Environment };
 export function partnerRoutes(db: PrismaClient) {
   const r = Router();
@@ -36,8 +37,8 @@ export function bridgeRoutes(db: PrismaClient) {
     if (body.operation === 'list') { res.json((await listForCaptain(db, body.environment, body.captain)).map(captainOrder)); return; }
     if (!body.id) throw new HttpError(400, 'Booking ID required');
     if (body.operation === 'action') { res.json(captainOrder(await move(db, body.environment, body.captain, body.id, body.data))); return; }
-    const o = await getOrder(db, body.environment, body.id);
-    if (o.captainId !== body.captain.id && !(o.status === 'requested' && o.assignmentDeadline > new Date() && body.captain.online && (body.environment === 'test' || body.captain.kycApproved))) throw new HttpError(404, 'Order not found');
+    const o = (await listForCaptain(db, body.environment, body.captain)).find(order => order.id === body.id);
+    if (!o) throw new HttpError(404, 'Order not found');
     res.json(captainOrder(o));
   });
   return r;
@@ -74,7 +75,22 @@ export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) =>
       db.deliveryEvent.count({ where: { deliveredAt: null } }), db.deliveryEvent.count({ where: { deliveredAt: null, attempts: { gt: 0 } } }),
     ]);
     const readiness = ['test', 'live'].map(env => { let webhookReady = false; try { partnerConfig(env as Environment); webhookReady = true; } catch {} return { environment: env, webhookReady }; });
-    res.json({ pricing, orders, pendingWebhooks: pending, retryingWebhooks: failed, readiness });
+    const dispatch = await Promise.all(['test', 'live'].map(env => dispatchSettings(db, env)));
+    res.json({ pricing, orders, pendingWebhooks: pending, retryingWebhooks: failed, readiness, dispatch });
+  });
+  r.put('/dispatch/:environment', permission('delivery.manage'), async (req, res) => {
+    const environment = z.enum(['test', 'live']).parse(req.params.environment);
+    const data = dispatchInput.parse(req.body);
+    const result = await db.$transaction(async tx => {
+      const settings = await tx.deliveryDispatchSettings.upsert({ where: { environment },
+        create: { environment, ...data }, update: data });
+      await tx.auditLog.create({ data: {
+        actorId: (req as Request & { identity: { id: string } }).identity.id,
+        action: 'delivery.dispatch_updated', resourceId: environment, details: data,
+      } });
+      return settings;
+    });
+    res.json(result);
   });
   r.put('/pricing/:environment', permission('delivery.manage'), async (req, res) => {
     const environment = z.enum(['test', 'live']).parse(req.params.environment), data = pricingInput.parse(req.body);

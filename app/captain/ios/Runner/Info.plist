@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>Show your current location for captain pickups and deliveries.</string>
   <key>CFBundleURLTypes</key>
   <array>
     <dict>
@@ -16,16 +18,14 @@
     <string>fetch</string>
     <string>remote-notification</string>
   </array>
-<key>NSCameraUsageDescription</key>
-<string>Take product photos to confirm pickup and delivery.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Captain</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Select a profile photo for your Captain account.</string>
+	<string>Select profile and identity document images for your Captain account.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a profile photo for your Captain account.</string>
+	<string>Take profile photos, identity selfies, and pickup or delivery proof photos.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

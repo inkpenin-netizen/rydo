@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { HttpError } from '../errors.js';
 import { bookingInput, quoteInput, hash, numeric, publicBase, photoLink, type Environment, type Captain, partnerConfig } from './config.js';
 import { priceRoute } from './pricing.js';
+import { dispatchContext, withinPickupRadius } from './dispatch.js';
 const include = { quote: true, photos: { select: { id: true, stage: true, createdAt: true } }, events: { orderBy: { version: 'asc' as const } } } as const;
 export type Order = Prisma.DeliveryOrderGetPayload<{ include: typeof include }>;
 const eventNames: Record<string, string> = { accepted: 'rider_assigned', picked_up: 'picked_up', delivered: 'delivered', failed: 'failed', cancelled: 'cancelled', return_requested: 'return_requested', returned: 'returned' };
@@ -83,7 +84,10 @@ export async function cancel(db: PrismaClient, environment: Environment, id: str
 export async function listForCaptain(db: PrismaClient, environment: Environment, c: Captain) {
   const eligible = c.online && (environment === 'test' || c.kycApproved);
   const busy = await db.deliveryOrder.findUnique({ where: { activeCaptainKey: `${environment}:${c.id}` }, select: { id: true } });
-  return db.deliveryOrder.findMany({ where: { environment, OR: [{ captainId: c.id }, ...(eligible && !busy ? [{ status: 'requested', assignmentDeadline: { gt: new Date() } }] : [])] }, include, orderBy: { createdAt: 'desc' } });
+  const rows = await db.deliveryOrder.findMany({ where: { environment, OR: [{ captainId: c.id }, ...(eligible && !busy ? [{ status: 'requested', assignmentDeadline: { gt: new Date() } }] : [])] }, include, orderBy: { createdAt: 'desc' } });
+  if (!rows.some(o => o.captainId !== c.id)) return rows;
+  const { settings, captain } = await dispatchContext(db, environment, c.id);
+  return rows.filter(o => o.captainId === c.id || withinPickupRadius(settings, captain, o.pickup));
 }
 const actionInput = z.object({ action: z.enum(['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested', 'returned']),
   sealIntact: z.boolean().optional(), proofType: z.literal('photo').optional(), photo: z.string().max(470000).optional(), reason: z.enum(['rider_cancelled', 'customer_not_reachable']).optional() }).strict();
@@ -110,6 +114,9 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
       if (o.status !== 'requested' || o.assignmentDeadline <= new Date()) throw new HttpError(409, 'Order is no longer available');
       if (!c.vehicleNumber) throw new HttpError(400, 'Register your vehicle before accepting an order');
       if (!c.online || (environment === 'live' && !c.kycApproved)) throw new HttpError(403, 'Captain must be online and approved');
+      const dispatch = await dispatchContext(tx, environment, c.id);
+      if (!withinPickupRadius(dispatch.settings, dispatch.captain, o.pickup))
+        throw new HttpError(409, 'A fresh, accurate location within the pickup radius is required to accept this order');
     } else if (o.captainId !== c.id) throw new HttpError(404, 'Order not found');
     const transitions: Record<string, string[]> = { requested: ['accepted'], accepted: ['at_pickup', 'failed'], at_pickup: ['picked_up', 'failed'], picked_up: ['at_delivery'], at_delivery: ['delivered', 'failed'], failed: ['return_requested'], return_requested: ['returned'] };
     if (!(transitions[o.status] ?? []).includes(next)) throw new HttpError(409, `Cannot move ${o.status} to ${next}`);

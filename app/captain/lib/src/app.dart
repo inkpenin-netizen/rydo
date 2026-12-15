@@ -1,4 +1,6 @@
 import 'core/order_offer_host.dart';
+import 'core/captain_api.dart';
+import 'core/widgets/location_access_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/captain_locale.dart';
@@ -56,8 +58,11 @@ class _CaptainAppState extends State<CaptainApp> {
       valueListenable: _locale,
       builder: (context, locale, child) => MaterialApp(
         navigatorKey: _navigatorKey,
-        builder: (context, child) =>
-            OrderOfferHost(navigatorKey: _navigatorKey, child: child!),
+        builder: (context, child) => LocationAccessGate(
+          sessionToken: () => CaptainApi.instance.token,
+          onBlocked: CaptainApi.instance.pauseForLocation,
+          child: OrderOfferHost(navigatorKey: _navigatorKey, child: child!),
+        ),
         locale: locale,
         supportedLocales: captainLanguages.keys,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

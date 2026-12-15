@@ -7,6 +7,7 @@ Future<Uint8List?> capturePackagePhoto() async {
     maxWidth: 1024,
     maxHeight: 1024,
     imageQuality: 60,
+    requestFullMetadata: false,
   );
   return photo?.readAsBytes();
 }

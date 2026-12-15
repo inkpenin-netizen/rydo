@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../core/captain_api.dart';
 import '../../core/captain_locale.dart';
@@ -317,7 +318,9 @@ class ProfileScreenState extends State<ProfileScreen> {
       );
     } on PlatformException catch (error) {
       if (!mounted) return;
-      if (error.code.contains('access') || error.code.contains('permission')) {
+      if (error.code.contains('access') ||
+          error.code.contains('permission') ||
+          error.code.contains('restricted')) {
         await showDialog<void>(
           context: context,
           builder: (dialog) => AlertDialog(
@@ -339,6 +342,17 @@ class ProfileScreenState extends State<ProfileScreen> {
               TextButton(
                 onPressed: () => Navigator.pop(dialog),
                 child: const CaptainText('Close'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  Navigator.pop(dialog);
+                  try {
+                    await Geolocator.openAppSettings();
+                  } catch (_) {
+                    /* Open settings manually on unsupported platforms. */
+                  }
+                },
+                child: const Text('Open settings'),
               ),
             ],
           ),
