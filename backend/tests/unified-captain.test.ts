@@ -427,6 +427,15 @@ test("one backend shares KYC, orders, support and earnings between captain and a
     }
     const wallet = await (await call("/v1/wallet")).json();
     assert.equal(wallet.balancePaise, 7250);
+    assert.equal(wallet.todayEarnedPaise, 7250);
+    assert.equal((await (await call("/v1/dashboard")).json()).earnings, 72.5);
+    const completedAt = order.deliveredAt;
+    order.deliveredAt = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    const previousDayWallet = await (await call("/v1/wallet")).json();
+    assert.equal(previousDayWallet.balancePaise, 7250);
+    assert.equal(previousDayWallet.todayEarnedPaise, 0);
+    assert.equal((await (await call("/v1/dashboard")).json()).earnings, 0);
+    order.deliveredAt = completedAt;
     assert.equal(wallet.withdrawablePaise, 0);
     assert.equal(
       (await (await call("/admin/delivery", "GET", undefined, true)).json())

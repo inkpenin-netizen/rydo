@@ -404,10 +404,13 @@ export function captainRoutes(
       ),
     );
   });
+  const indiaDay = (date: Date) =>
+    new Date(date.getTime() + 330 * 60000).toISOString().slice(0, 10);
   r.get("/dashboard", async (req, res) => {
     const orders = await listForCaptain(db, environment, context(owner(req)));
     const own = orders.filter((o) => o.captainId === owner(req).id);
     const delivered = own.filter((o) => o.status === "delivered");
+    const today = indiaDay(new Date());
     res.json({
       online: owner(req).online,
       environment,
@@ -419,7 +422,9 @@ export function captainRoutes(
       ).length,
       deliveries: delivered.length,
       earnings:
-        delivered.reduce((sum, o) => sum + o.quote.captainFeePaise, 0) / 100,
+        delivered
+          .filter((o) => o.deliveredAt && indiaDay(o.deliveredAt) === today)
+          .reduce((sum, o) => sum + o.quote.captainFeePaise, 0) / 100,
     });
   });
   r.get("/earnings", async (req, res) => {
@@ -449,6 +454,10 @@ export function captainRoutes(
   r.get("/wallet", async (req, res) => {
     const credits = (await ownOrders(req)).map(transaction);
     const total = credits.reduce((sum, t) => sum + t.amountPaise, 0);
+    const today = indiaDay(new Date());
+    const todayEarnedPaise = credits
+      .filter((t) => t.postedAt && indiaDay(new Date(t.postedAt)) === today)
+      .reduce((sum, t) => sum + t.amountPaise, 0);
     const months = new Map<
       string,
       { month: string; earnedPaise: number; count: number }
@@ -469,6 +478,7 @@ export function captainRoutes(
       payouts: [],
       balancePaise: total,
       totalEarnedPaise: total,
+      todayEarnedPaise,
       payoutAvailable: false,
       withdrawablePaise: 0,
       months: [...months.values()].sort((a, b) =>

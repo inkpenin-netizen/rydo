@@ -170,6 +170,7 @@ class _WalletViewState extends State<WalletView> {
                       _section(_errorCard(_error!))
                     else ...[
                       _section(_balanceCard(context)),
+                      _section(_todayEarnings()),
                       _section(_withdrawAction()),
                       _section(_historyHeader(context)),
                       if (_error != null) _section(_errorCard(_error!)),
@@ -321,6 +322,28 @@ class _WalletViewState extends State<WalletView> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _todayEarnings() {
+    final amount = _wallet?['todayEarnedPaise'] as int?;
+    return _WalletCard(
+      child: ListTile(
+        leading: const _IconBadge(Icons.today_outlined),
+        title: const CaptainText(
+          "Today's Earnings",
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        subtitle: const CaptainText('Today (IST)'),
+        trailing: Text(
+          amount == null ? '—' : _money(amount),
+          style: const TextStyle(
+            color: _teal,
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),

@@ -125,7 +125,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
   Map<String, dynamic>? dashboardProfile;
   Map<String, dynamic>? availableOrder;
   Map<String, dynamic>? activeOrder;
-  Map<String, dynamic>? earningsData;
   List<Map<String, dynamic>> historyOrders = [];
   bool orderLoaded = false;
   Timer? orderTimer;
@@ -234,12 +233,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
         orderLoaded = true;
       }
     }
-    if (api.enabled && widget.id == 'earnings') {
-      runApi(() async {
-        final data = await api.earnings();
-        if (mounted) setState(() => earningsData = data);
-      });
-    }
     if (api.enabled && widget.id == 'history') {
       runApi(() async {
         final orders = await api.orderHistory();
@@ -347,7 +340,19 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   void message(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: CaptainText(text)));
+    ..showSnackBar(
+      SnackBar(
+        content: CaptainText(text),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          (widget.bottomClearance ?? 0) + 16,
+        ),
+        duration: const Duration(seconds: 7),
+      ),
+    );
 
   Future<void> runApi(Future<void> Function() action) async {
     try {
@@ -455,9 +460,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   Future<void> changeAvailability(bool value) async {
     final isPackages = widget.id == 'order_request';
+    if (_changingPackageAvailability) return;
+    setState(() => _changingPackageAvailability = true);
     if (isPackages) {
-      if (_changingPackageAvailability) return;
-      setState(() => _changingPackageAvailability = true);
       _packageRevision++;
     }
     try {
@@ -473,9 +478,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
         }
       });
     } finally {
-      if (isPackages && mounted) {
+      if (mounted) {
         setState(() => _changingPackageAvailability = false);
-        await _refreshPackages(refreshAvailability: true);
+        if (isPackages) await _refreshPackages(refreshAvailability: true);
       }
     }
   }
@@ -550,6 +555,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
         profile: dashboardProfile,
         order: activeOrder,
         onAvailability: changeAvailability,
+        changingAvailability: _changingPackageAvailability,
         navigate: go,
         refresh: refreshDashboard,
         offer: online && availableOrder != null && secondsRemaining > 0
@@ -922,24 +928,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
                 if (mounted) message('Return request recorded');
               }),
       ),
-    ],
-    'earnings' => [
-      _hero(Icons.currency_rupee, 'My Earnings', 'Completed deliveries'),
-      _summary(
-        'Total earned',
-        '₹${earningsData?['total'] ?? (api.enabled ? 0 : 1260)}',
-        'Deliveries',
-        '${earningsData?['deliveries'] ?? (api.enabled ? 0 : 12)}',
-        'Completed',
-      ),
-      if (api.enabled)
-        for (final order in (earningsData?['orders'] as List<dynamic>? ?? []))
-          _tile(
-            '${order['id']}',
-            '₹${order['fee']}',
-            Icons.check_circle_outline,
-          ),
-      _button('Wallet & Payout', () => go('wallet')),
     ],
     'history' => [
       _hero(Icons.history, 'Order History', 'Your orders'),

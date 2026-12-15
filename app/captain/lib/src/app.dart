@@ -24,7 +24,6 @@ import 'features/delivery_navigation/delivery_navigation_screen.dart';
 import 'features/delivery_verification/delivery_verification_screen.dart';
 import 'features/delivery_success/delivery_success_screen.dart';
 import 'features/failed_delivery/failed_delivery_screen.dart';
-import 'features/earnings/earnings_screen.dart';
 import 'features/wallet/wallet_screen.dart';
 import 'features/history/history_screen.dart';
 import 'features/notifications/notifications_screen.dart';
@@ -122,7 +121,7 @@ class _CaptainAppState extends State<CaptainApp> {
           '/delivery_verification': (_) => const DeliveryVerificationScreen(),
           '/delivery_success': (_) => const DeliverySuccessScreen(),
           '/failed_delivery': (_) => const FailedDeliveryScreen(),
-          '/earnings': (_) => const EarningsScreen(),
+          '/earnings': (_) => const WalletScreen(),
           '/wallet': (_) => const WalletScreen(),
           '/history': (_) => const HistoryScreen(),
           '/notifications': (_) => const NotificationsScreen(),

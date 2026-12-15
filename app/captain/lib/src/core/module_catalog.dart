@@ -49,7 +49,6 @@ const captainModules = <CaptainModule>[
     'Failed Delivery / Return',
     Icons.assignment_return_outlined,
   ),
-  CaptainModule('earnings', 'Earnings', Icons.currency_rupee),
   CaptainModule(
     'wallet',
     'Wallet & Payout',
