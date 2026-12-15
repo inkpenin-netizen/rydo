@@ -11,7 +11,7 @@ import {
   calculatePrice,
 } from "./service.js";
 import { analytics } from "./analytics.js";
-import { seedWorkspace } from "./seed.js";
+import { emptyWorkspace } from "./empty.js";
 import { publishTestOrder } from "./captain-orders.js";
 const actor = (req: Request) =>
   (req as Request & { identity: { id: string; name: string } }).identity;
@@ -162,7 +162,7 @@ export function demoRoutes(
       .parse(req.body);
     void input;
     await changeWorkspace(db, actor(req).id, "reset", (data) => {
-      Object.assign(data, seedWorkspace());
+      Object.assign(data, emptyWorkspace());
       return true;
     });
     res.json({ ok: true, simulation: true });

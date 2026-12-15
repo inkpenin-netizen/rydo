@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { PrismaClient, Prisma } from "@prisma/client";
 import { HttpError } from "../errors.js";
 import { moduleFor, modules } from "./catalog.js";
-import { seedWorkspace } from "./seed.js";
+import { emptyWorkspace } from "./empty.js";
 import type { DemoRecord, Scalar, Workspace } from "./types.js";
 const terminal = ["DELIVERED", "CANCELLED", "RETURNED"];
 const nextOrder: Record<string, string> = {
@@ -26,7 +26,7 @@ const json = (data: Workspace) => data as unknown as Prisma.InputJsonValue;
 export async function workspace(db: PrismaClient) {
   const row = await db.demoWorkspace.upsert({
     where: { id: "sandbox" },
-    create: { id: "sandbox", data: json(seedWorkspace()) },
+    create: { id: "sandbox", data: json(emptyWorkspace()) },
     update: {},
   });
   return row.data as unknown as Workspace;

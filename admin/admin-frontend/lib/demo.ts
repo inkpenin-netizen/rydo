@@ -68,8 +68,9 @@ export type Workspace = {
 };
 export const useDemoStatus = (enabled = true) =>
   useQuery({
-    queryKey: ["demo-status"],
-    queryFn: () => api<{ enabled: boolean }>("/demo/status"),
+    queryKey: ["real-data-workspace"],
+    // Keep the operational admin on real backend records.
+    queryFn: async () => ({ enabled: false }),
     staleTime: 60000,
     enabled,
   });
