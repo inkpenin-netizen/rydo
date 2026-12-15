@@ -35,7 +35,7 @@ export async function changeWorkspace<T>(
   db: PrismaClient,
   actor: string,
   action: string,
-  change: (data: Workspace) => T,
+  change: (data: Workspace, tx: Prisma.TransactionClient) => T | Promise<T>,
 ) {
   await workspace(db);
   return db.$transaction(async (tx) => {
@@ -44,7 +44,7 @@ export async function changeWorkspace<T>(
         where: { id: "sandbox" },
       }),
       data = current.data as unknown as Workspace;
-    const result = change(data);
+    const result = await change(data, tx);
     await tx.demoWorkspace.update({
       where: { id: "sandbox" },
       data: { data: json(data) },

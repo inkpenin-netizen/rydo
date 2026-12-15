@@ -7,6 +7,14 @@ API at /api, and public splash configuration at /api/public, using one PostgreSQ
 database. The retired standalone server code has been removed; this is the only backend.
 Both clients default to https://rydo-k9sq.onrender.com.
 
+For local demo dispatch, set CAPTAIN_DELIVERY_ENVIRONMENT=test in the backend
+and API_PROXY_TARGET=http://localhost:4100 in the admin frontend's .env.local.
+Restart both services after changing these settings. Manually created demo
+orders publish atomically to the test delivery queue for 24 hours; seeded demo
+history stays isolated. Test captains must be online and register a vehicle to
+accept orders. Live orders still require KYC approval. Demo pickup/dropoff points
+are simulated city locations, and test fees use the demo's 20% commission.
+
 Captain authentication uses Firebase phone verification and isolated bearer
 sessions. Admin authentication uses existing cookies, origin checks and role
 permissions. Sharing a backend does not grant captains administrator access.
@@ -26,8 +34,10 @@ the existing MobileAccount/campaign tables, linked by the verified Firebase UID.
    GOOGLE_APPLICATION_CREDENTIALS to /etc/secrets/<your-file>.json.
 4. Set ADMIN_ORIGIN to the exact dashboard origin. Set NEXT_PUBLIC_API_URL in
    the admin frontend to this same API URL. Host dashboard and API on same-site
-   domains for the existing strict cookie authentication. Set MOBILE_ORIGIN only
-   for an exact Flutter web origin; native Android/iOS do not need an Origin.
+   domains for the existing strict cookie authentication. Captain routes under
+   /api/v1 allow browser origins without cookies and use bearer authentication;
+   Flutter web development ports do not require MOBILE_ORIGIN configuration.
+   MOBILE_ORIGIN remains available for other existing mobile browser routes.
 5. Set CAPTAIN_DELIVERY_ENVIRONMENT=live for real orders. An isolated test
    deployment may use test; the phone cannot select this environment. Configure
    delivery pricing, partner keys, DELIVERY_PUBLIC_URL and DELIVERY_LINK_SECRET

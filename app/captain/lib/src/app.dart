@@ -1,3 +1,4 @@
+import 'core/order_offer_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/captain_locale.dart';
@@ -39,6 +40,7 @@ class CaptainApp extends StatefulWidget {
 }
 
 class _CaptainAppState extends State<CaptainApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   final _locale = ValueNotifier(const Locale('en'));
 
   @override
@@ -53,6 +55,9 @@ class _CaptainAppState extends State<CaptainApp> {
     child: ValueListenableBuilder(
       valueListenable: _locale,
       builder: (context, locale, child) => MaterialApp(
+        navigatorKey: _navigatorKey,
+        builder: (context, child) =>
+            OrderOfferHost(navigatorKey: _navigatorKey, child: child!),
         locale: locale,
         supportedLocales: captainLanguages.keys,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

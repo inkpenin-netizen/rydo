@@ -135,7 +135,18 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _header(context),
-                        if (!widget.demo && widget.profile?['kyc'] is Map &&
+                        if (widget.summary?['environment'] == 'test')
+                          const Card(
+                            child: Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Text(
+                                'Test mode: demo orders only. Go online to receive test delivery requests. Admin approval is required for live deliveries.',
+                              ),
+                            ),
+                          ),
+                        if (!widget.demo &&
+                            widget.summary?['environment'] != 'test' &&
+                            widget.profile?['kyc'] is Map &&
                             widget.profile!['kyc']['status'] != 'approved')
                           Card(
                             child: Padding(

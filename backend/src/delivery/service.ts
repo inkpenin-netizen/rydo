@@ -20,11 +20,11 @@ export function captainOrder(o: Order) {
   const drop = o.dropoff as Record<string, unknown>;
   return { id: o.id, externalOrderId: o.externalOrderId, status: o.status, captainId: o.captainId, store: o.pickup,
     customer: ['picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested', 'returned'].includes(o.status) ? drop : o.status === 'requested' ? { area: drop.area } : {},
-    items: 1, fee: o.quote.captainFeePaise / 100, paymentMode: 'PREPAID', proofMode: 'photo',
+    items: 1, fee: o.quote.captainFeePaise / 100, paymentMode: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? ((o.pickup as Record<string, unknown>).demoPaymentMode ?? 'PREPAID') : 'PREPAID', proofMode: 'photo',
     deliveryRouteKm: o.quote.distanceSource === 'road_route' ? o.quote.distanceMeters / 1000 : null,
     estimatedMinutes: Math.ceil(o.quote.durationSeconds / 60), createdAt: o.createdAt, expiresAt: o.assignmentDeadline,
     events: o.events.map(e => ({ status: (e.payload as any).internalStatus, at: e.createdAt.toISOString() })), failureReason: o.failureReason,
-    returnRequired: !!o.pickupAt && ['failed', 'return_requested'].includes(o.status), partner: 'urpharmacy', environment: o.environment };
+    returnRequired: !!o.pickupAt && ['failed', 'return_requested'].includes(o.status), partner: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? 'demo' : 'urpharmacy', environment: o.environment };
 }
 export async function createQuote(db: PrismaClient, environment: Environment, raw: unknown) {
   const body = quoteInput.parse(raw), pricing = await db.deliveryPricing.findUnique({ where: { environment } });
@@ -69,7 +69,7 @@ export async function book(db: PrismaClient, environment: Environment, raw: unkn
 async function addEvent(tx: Prisma.TransactionClient, o: Order, type: string, photoId?: string) {
   await tx.deliveryEvent.create({ data: { orderId: o.id, version: o.version, environment: o.environment, type,
     payload: { bookingId: o.id, externalOrderId: o.externalOrderId, status: partnerStatus(o.status), internalStatus: o.status,
-      rider: o.captain ?? null, trackingUrl: `${publicBase()}/api/delivery/track/${o.trackingToken}`, reason: o.failureReason, photoId: photoId ?? null } } });
+      rider: o.captain ?? null, trackingUrl: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? null : `${publicBase()}/api/delivery/track/${o.trackingToken}`, reason: o.failureReason, photoId: photoId ?? null } } });
 }
 export async function cancel(db: PrismaClient, environment: Environment, id: string, reason: string) {
   return db.$transaction(async tx => {

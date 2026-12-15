@@ -1,3 +1,4 @@
+import 'order_alert.dart';
 import 'dart:convert';
 import 'dart:async';
 
@@ -26,6 +27,13 @@ class CaptainApi {
   );
 
   String? token;
+  String? _offerSession;
+  final _rejectedOrders = <String>{};
+  void rejectOrder(String id) {
+    _rejectedOrders.add(id);
+    playOrderDecision(false);
+  }
+
   String? currentOrderId;
   bool get enabled => baseUrl.isNotEmpty;
 
@@ -226,10 +234,15 @@ class CaptainApi {
       (await request('GET', '/orders')) as List<dynamic>? ?? [];
 
   Future<List<Map<String, dynamic>>> loadAvailableOrders() async {
+    if (_offerSession != token) {
+      _offerSession = token;
+      _rejectedOrders.clear();
+    }
     final result = await request('GET', '/orders?status=requested') as List?;
     return [
       for (final order in result ?? const [])
-        if (order is Map) Map<String, dynamic>.from(order),
+        if (order is Map && !_rejectedOrders.contains(order['id']))
+          Map<String, dynamic>.from(order),
     ];
   }
 
@@ -239,6 +252,7 @@ class CaptainApi {
   Future<void> acceptOrder(String orderId) async {
     await request('POST', '/orders/$orderId/actions/accepted', {});
     currentOrderId = orderId;
+    playOrderDecision(true);
   }
 
   Future<Map<String, dynamic>?> createTestOrder() async =>
