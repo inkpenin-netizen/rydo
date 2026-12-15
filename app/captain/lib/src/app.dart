@@ -1,3 +1,6 @@
+import 'core/order_offer_host.dart';
+import 'core/captain_api.dart';
+import 'core/widgets/location_access_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/captain_locale.dart';
@@ -7,7 +10,6 @@ import 'core/app_palette.dart';
 import 'core/widgets/welcome_layout.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/login/login_screen.dart';
-import 'features/login/phone_verification_screen.dart';
 import 'features/registration/registration_screen.dart';
 import 'features/kyc/kyc_screen.dart';
 import 'features/vehicle/vehicle_screen.dart';
@@ -40,6 +42,7 @@ class CaptainApp extends StatefulWidget {
 }
 
 class _CaptainAppState extends State<CaptainApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
   final _locale = ValueNotifier(const Locale('en'));
 
   @override
@@ -54,10 +57,16 @@ class _CaptainAppState extends State<CaptainApp> {
     child: ValueListenableBuilder(
       valueListenable: _locale,
       builder: (context, locale, child) => MaterialApp(
+        navigatorKey: _navigatorKey,
+        builder: (context, child) => LocationAccessGate(
+          sessionToken: () => CaptainApi.instance.token,
+          onBlocked: CaptainApi.instance.pauseForLocation,
+          child: OrderOfferHost(navigatorKey: _navigatorKey, child: child!),
+        ),
         locale: locale,
         supportedLocales: captainLanguages.keys,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        title: 'MediRoute Captain',
+        title: 'MediRoute Rider',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
@@ -77,13 +86,14 @@ class _CaptainAppState extends State<CaptainApp> {
         home: widget.showSplash
             ? const SplashScreen()
             : const OnboardingScreen(),
+        initialRoute: '/',
         onGenerateRoute: (settings) {
           final WidgetBuilder? builder = switch (settings.name) {
             '/welcome' => (_) => const WelcomeScreen(),
             '/language' => (_) => const LanguageScreen(),
             '/new-rider' ||
             '/registration' => (_) => const RegistrationScreen(),
-            '/verify-existing-phone' => (_) => const PhoneVerificationScreen(),
+            '/verify-existing-phone' => (_) => const LoginScreen(),
             '/new-credentials' => (_) => const LoginScreen(
               setupDestination: '/kyc',
             ),

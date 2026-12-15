@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/captain_locale.dart';
@@ -12,14 +13,10 @@ class RegistrationScreen extends StatefulWidget {
 
 class _RegistrationScreenState extends State<RegistrationScreen> {
   final _form = GlobalKey<FormState>();
-  static final _phonePattern = RegExp(r'^\+?[0-9]{10,15}$');
-  static final _otpPattern = RegExp(r'^\d{6}$');
+  static final _phonePattern = RegExp(r'^(?:[0-9]{10}|\+[1-9][0-9]{7,14})$');
   final _phone = TextEditingController();
-  final _otp = TextEditingController();
-  String? _requestedPhone;
-  String? _verifiedPhone;
-  String? _developmentCode;
-  bool _sendingCode = false;
+  final _username = TextEditingController();
+  final _password = TextEditingController();
 
   String get _phoneNumber => _phone.text.replaceAll(' ', '');
 
@@ -37,47 +34,23 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     'Delhi',
     'Pune',
     'Coimbatore',
+    'Erode',
     'Other',
   ];
 
   @override
   void dispose() {
     _phone.dispose();
-    _otp.dispose();
+    _username.dispose();
+    _password.dispose();
     _name.dispose();
     _email.dispose();
     _otherCity.dispose();
     super.dispose();
   }
 
-  Future<void> _sendCode() async {
-    if (_sendingCode || _saving) return;
-    final phone = _phoneNumber;
-    if (!_phonePattern.hasMatch(phone)) {
-      setState(() => _error = 'Enter a valid mobile number');
-      return;
-    }
-    setState(() {
-      _sendingCode = true;
-      _error = null;
-    });
-    try {
-      final code = await CaptainApi.instance.sendOtp(phone);
-      if (!mounted) return;
-      setState(() {
-        _requestedPhone = phone;
-        _developmentCode = code;
-        _otp.clear();
-      });
-    } catch (error) {
-      if (mounted) setState(() => _error = error.toString());
-    } finally {
-      if (mounted) setState(() => _sendingCode = false);
-    }
-  }
-
   Future<void> _continue() async {
-    if (_sendingCode || _saving || !_form.currentState!.validate()) return;
+    if (_saving || !_form.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
@@ -85,19 +58,16 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     });
     try {
       final api = CaptainApi.instance;
-      final phone = _phoneNumber;
-      if (_verifiedPhone != phone) {
-        await api.verifyOtp(phone, _otp.text.trim());
-        if (!mounted) return;
-        _verifiedPhone = phone;
-      }
-      await api.updateProfile({
+      await api.register({
+        'phone': _phoneNumber,
+        'username': _username.text.trim(),
+        'password': _password.text,
         'name': _name.text.trim(),
         'email': _email.text.trim(),
         'city': _city == 'Other' ? _otherCity.text.trim() : _city,
       });
       if (mounted) {
-        Navigator.of(context).pushReplacementNamed('/new-credentials');
+        Navigator.of(context).pushReplacementNamed('/kyc');
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
@@ -147,20 +117,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               const SizedBox(height: 24),
               TextFormField(
                 controller: _phone,
-                enabled: !_saving && !_sendingCode,
-                readOnly: _verifiedPhone != null,
+                enabled: !_saving,
                 keyboardType: TextInputType.phone,
                 autofillHints: const [AutofillHints.telephoneNumber],
                 inputFormatters: [
                   FilteringTextInputFormatter.allow(RegExp(r'[0-9+ ]')),
                   LengthLimitingTextInputFormatter(18),
                 ],
-                onChanged: (_) => setState(() {
-                  _requestedPhone = null;
-                  _developmentCode = null;
-                  _error = null;
-                  _otp.clear();
-                }),
                 decoration: welcomeInput(
                   context,
                   'Enter your phone',
@@ -170,61 +133,46 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     ? null
                     : context.tr('Enter a valid mobile number'),
               ),
-              if (_verifiedPhone == null)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text(
-                    'By requesting a code, you agree to phone verification by Google Firebase. SMS rates may apply.',
-                    style: TextStyle(fontSize: 12),
-                  ),
+              const SizedBox(height: 24),
+              TextFormField(
+                controller: _username,
+                enabled: !_saving,
+                autocorrect: false,
+                autofillHints: const [AutofillHints.newUsername],
+                decoration: welcomeInput(context, 'Username', 'Username'),
+                validator: (value) =>
+                    RegExp(
+                      r'^[a-zA-Z][a-zA-Z0-9_.-]{2,29}$',
+                    ).hasMatch(value?.trim() ?? '')
+                    ? null
+                    : context.tr(
+                        'Use 3–30 characters, starting with a letter. Letters, digits, dots, underscores and hyphens are allowed.',
+                      ),
+              ),
+              const SizedBox(height: 24),
+              TextFormField(
+                controller: _password,
+                enabled: !_saving,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: welcomeInput(
+                  context,
+                  'Enter your password',
+                  'Password',
                 ),
-              if (_verifiedPhone == null)
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: _saving || _sendingCode ? null : _sendCode,
-                    child: CaptainText(
-                      _sendingCode ? 'Sending OTP…' : 'Send OTP',
-                    ),
-                  ),
-                ),
-              if (_requestedPhone != null && _verifiedPhone == null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _developmentCode == null
-                      ? const CaptainText('OTP sent!')
-                      : CaptainText(
-                          'Development OTP: {code}',
-                          values: {'code': _developmentCode!},
-                        ),
-                ),
-              if (_verifiedPhone == null) ...[
-                TextFormField(
-                  controller: _otp,
-                  enabled: !_saving && !_sendingCode,
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(6),
-                  ],
-                  decoration: welcomeInput(
-                    context,
-                    'Enter OTP',
-                    'One Time Password',
-                  ),
-                  validator: (value) {
-                    if (_requestedPhone != _phoneNumber) {
-                      return context.tr('Request a code first.');
-                    }
-                    return _otpPattern.hasMatch(value ?? '')
-                        ? null
-                        : context.tr('Enter the 6-digit OTP');
-                  },
-                ),
-                const SizedBox(height: 24),
-              ] else
-                const SizedBox(height: 24),
+                validator: (value) =>
+                    value != null &&
+                        value.length >= 8 &&
+                        value.length <= 128 &&
+                        utf8.encode(value).length <= 72
+                    ? null
+                    : context.tr(
+                        'Use at least 8 characters and at most 72 UTF-8 bytes.',
+                      ),
+              ),
+              const SizedBox(height: 24),
               DropdownButtonFormField<String>(
                 initialValue: _city,
                 isExpanded: true,
@@ -265,11 +213,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   ),
                 ),
               const SizedBox(height: 34),
-              WelcomeButton(
-                'Continue',
-                onPressed: _sendingCode ? null : _continue,
-                busy: _saving,
-              ),
+              WelcomeButton('Continue', onPressed: _continue, busy: _saving),
             ],
           ),
         ),

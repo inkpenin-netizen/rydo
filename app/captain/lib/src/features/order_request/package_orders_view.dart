@@ -352,7 +352,7 @@ class _PackageOrdersViewState extends State<PackageOrdersView> {
     image: 'assets/images/onboarding/navigation.png',
     title: 'No Orders Yet',
     description:
-        "You're all set, Captain! New delivery requests will appear here.",
+        "You're all set, Rider! New delivery requests will appear here.",
     child: widget.online
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,

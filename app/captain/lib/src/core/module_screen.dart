@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
-import 'package:image_picker/image_picker.dart';
+import 'proof_camera.dart';
+import 'media_access.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'captain_locale.dart';
@@ -33,23 +34,26 @@ class ModuleScreen extends StatefulWidget {
 class _ModuleScreenState extends State<ModuleScreen> {
   Uint8List? proofPhoto;
   bool capturingPhoto = false;
+  bool submittingProof = false;
   Future<void> captureProofPhoto() async {
-    if (capturingPhoto) return;
+    if (capturingPhoto || submittingProof) return;
     setState(() => capturingPhoto = true);
     try {
-      final photo = await ImagePicker().pickImage(
-        source: ImageSource.camera,
-        maxWidth: 1024,
-        maxHeight: 1024,
-        imageQuality: 60,
-      );
-      if (photo == null) return;
-      final bytes = await photo.readAsBytes();
+      final bytes = await capturePackagePhoto();
+      if (bytes == null) return;
       if (bytes.length > 350000) {
         if (mounted) message('Photo too large. Please retake it.');
         return;
       }
       if (mounted) setState(() => proofPhoto = bytes);
+    } on PlatformException catch (error) {
+      if (mounted) {
+        if (isMediaPermissionError(error)) {
+          await showMediaAccessHelp(context);
+        } else {
+          message('Could not open camera. Please try again.');
+        }
+      }
     } catch (_) {
       if (mounted) message('Allow camera permission and try again.');
     } finally {
@@ -62,27 +66,48 @@ class _ModuleScreenState extends State<ModuleScreen> {
     String next,
     Map<String, dynamic> data,
   ) async {
+    if (submittingProof) return;
     if (proofPhoto == null || capturingPhoto) {
       message('Take a product photo before confirming.');
       return;
     }
-    await advance(action, next, {
-      ...data,
-      'photo': 'data:image/jpeg;base64,${base64Encode(proofPhoto!)}',
-    });
+    if (action == 'picked_up' && data['sealIntact'] != true) {
+      message('Confirm that the package seal is intact.');
+      return;
+    }
+    setState(() => submittingProof = true);
+    try {
+      await runApi(() async {
+        await api.orderAction(action, {
+          ...data,
+          'photo': 'data:image/jpeg;base64,${base64Encode(proofPhoto!)}',
+        });
+        if (!mounted) return;
+        setState(() => proofPhoto = null);
+        go(next);
+      });
+    } finally {
+      if (mounted) setState(() => submittingProof = false);
+    }
   }
 
   Widget photoCapture() => _card(
     Column(
       children: [
+        if (proofPhoto == null) ...[
+          const Icon(Icons.add_a_photo_outlined, size: 56, color: captainBlue),
+          const SizedBox(height: 12),
+          const CaptainText('A clear package photo is required to continue.'),
+          const SizedBox(height: 16),
+        ],
         if (proofPhoto != null)
           Image.memory(proofPhoto!, height: 180, fit: BoxFit.contain),
         _outline(
           capturingPhoto
               ? 'Opening camera...'
               : proofPhoto == null
-              ? 'Take product photo (required)'
-              : 'Retake product photo',
+              ? 'Take package photo'
+              : 'Retake package photo',
           captureProofPhoto,
         ),
       ],
@@ -92,7 +117,6 @@ class _ModuleScreenState extends State<ModuleScreen> {
   bool checked = false;
   String selected = '';
   final phone = TextEditingController();
-  final otp = TextEditingController();
   final name = TextEditingController();
   final email = TextEditingController();
   final city = TextEditingController();
@@ -144,6 +168,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   @override
   void initState() {
     super.initState();
+    api.availabilityChanges.addListener(_availabilityChanged);
     if (widget.id == 'dashboard' || widget.id == 'availability') {
       runApi(() async {
         final data = await api.dashboard();
@@ -233,11 +258,11 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   @override
   void dispose() {
+    api.availabilityChanges.removeListener(_availabilityChanged);
     orderTimer?.cancel();
     notificationTimer?.cancel();
     alertTimer?.cancel();
     phone.dispose();
-    otp.dispose();
     name.dispose();
     email.dispose();
     city.dispose();
@@ -420,6 +445,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
     }
   }
 
+  void _availabilityChanged() {
+    final value = api.availabilityChanges.value;
+    if (mounted && value != null) {
+      setState(() => online = value);
+      _syncAlert();
+    }
+  }
+
   Future<void> changeAvailability(bool value) async {
     final isPackages = widget.id == 'order_request';
     if (isPackages) {
@@ -473,39 +506,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
   }
 
   int get secondsRemaining {
-    final created = DateTime.tryParse('${availableOrder?['createdAt'] ?? ''}');
+    final created = DateTime.tryParse('${availableOrder?['expiresAt'] ?? ''}');
     if (created == null) return api.enabled ? 0 : 30;
-    final remaining = created
-        .add(const Duration(seconds: 30))
-        .difference(DateTime.now())
-        .inSeconds;
+    final remaining = created.difference(DateTime.now()).inSeconds;
     return remaining.clamp(0, 30);
   }
 
-  void _syncAlert() {
-    final live =
-        !acceptingOrder &&
-        availableOrder != null &&
-        secondsRemaining > 0 &&
-        (widget.id == 'order_request' || online);
-    if (!live) {
-      alertTimer?.cancel();
-      alertTimer = null;
-      return;
-    }
-    if (alertTimer != null) return;
-    playOrderAlert();
-    alertTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted && availableOrder != null && secondsRemaining > 0) {
-        playOrderAlert();
-        setState(() {});
-      } else {
-        alertTimer?.cancel();
-        alertTimer = null;
-        if (mounted) setState(() {});
-      }
-    });
-  }
+  void _syncAlert() {}
 
   @override
   Widget build(BuildContext context) {
@@ -585,34 +592,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   List<Widget> _content() => switch (widget.id) {
     'login' => [
-      _hero(
-        Icons.phone_android,
-        'Welcome Back',
-        'Enter your mobile number to continue',
-      ),
-      _field('Mobile number', '98765 43210', phone, TextInputType.phone),
-      _button(
-        'Send OTP',
-        () => runApi(() async {
-          final code = await api.sendOtp(phone.text);
-          if (mounted) {
-            setState(() => selected = 'otp');
-            if (code != null) {
-              message(context.tr('Development OTP: {code}', {'code': code}));
-            }
-          }
-        }),
-      ),
-      if (selected == 'otp') ...[
-        _field('Enter OTP', '4 digit code', otp, TextInputType.number),
-        _button(
-          'Verify & Continue',
-          () => runApi(() async {
-            await api.verifyOtp(phone.text, otp.text);
-            if (mounted) go('registration');
-          }),
-        ),
-      ],
+      _hero(Icons.person, 'Welcome Back', 'Enter your credentials'),
+      _button('Continue', () => Navigator.of(context).pushNamed('/login')),
     ],
     'registration' => [
       _hero(
@@ -695,7 +676,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
     'dashboard' => [
       _hero(
         Icons.waving_hand,
-        'Good Morning, Captain!',
+        'Good Morning, Rider!',
         'Your delivery overview',
       ),
       _tile(
@@ -841,22 +822,13 @@ class _ModuleScreenState extends State<ModuleScreen> {
         () => advance('at_pickup', 'pickup_verification'),
       ),
     ],
-    'pickup_verification' => [
+    'pickup_verification' || 'package_handover' => [
       _hero(
-        Icons.qr_code_scanner,
-        'Pickup Verification',
-        'Scan shop QR or enter OTP',
-      ),
-      _card(const Icon(Icons.qr_code_2, size: 160, color: captainNavy)),
-      _button('Scan QR Code', () => message('Scanner integration coming soon')),
-      _field('Pickup OTP', 'Enter code', otp, TextInputType.number),
-      _outline('Verify OTP', () => go('package_handover')),
-    ],
-    'package_handover' => [
-      _hero(
-        Icons.inventory_2_outlined,
-        'Verify Pickup',
-        'Confirm package from medical shop',
+        Icons.photo_camera_outlined,
+        widget.id == 'pickup_verification'
+            ? 'Pickup Verification'
+            : 'Verify Pickup',
+        'Take a photo of the package at pickup',
       ),
       _tile('Package count', '1 package', Icons.shopping_bag_outlined),
       _tile(
@@ -867,7 +839,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       ),
       photoCapture(),
       _button(
-        'Confirm Pickup',
+        submittingProof ? 'Uploading photo...' : 'Confirm Pickup',
         () => confirmWithPhoto('picked_up', 'delivery_navigation', {
           'sealIntact': checked,
         }),
@@ -894,14 +866,14 @@ class _ModuleScreenState extends State<ModuleScreen> {
     ],
     'delivery_verification' => [
       _hero(
-        Icons.verified_user_outlined,
+        Icons.photo_camera_outlined,
         'Confirm Delivery',
-        'Verify with customer',
+        'Take a photo before completing delivery',
       ),
       const CaptainText('Take a clear photo of the delivered package.'),
       photoCapture(),
       _button(
-        'Complete Delivery',
+        submittingProof ? 'Uploading photo...' : 'Complete Delivery',
         () => confirmWithPhoto('delivered', 'delivery_success', {
           'proofType': 'photo',
         }),
@@ -1042,7 +1014,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       _hero(
         Icons.account_circle,
         'My Profile',
-        'Suryaprakash S. · Captain ID: CPT1024',
+        'Suryaprakash S. · Rider ID: CPT1024',
       ),
       _tile('View / Edit Profile', 'Personal information', Icons.edit_outlined),
       _tile(
@@ -1083,13 +1055,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
         'Logout',
         () => runApi(() async {
           await api.request('POST', '/auth/logout');
-          api.token = null;
-          api.currentOrderId = null;
+          await api.clearSession();
           if (mounted) go('login');
         }),
       ),
     ],
-    _ => [_hero(Icons.dashboard, 'Captain', 'Choose a module')],
+    _ => [_hero(Icons.dashboard, 'Rider', 'Choose a module')],
   };
 
   Widget _hero(IconData icon, String title, String subtitle) => Padding(
@@ -1271,6 +1242,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
             child: TextButton(
               onPressed: () {
                 declinedOrderId = '${availableOrder?['id']}';
+                api.rejectOrder(declinedOrderId!);
                 setState(() {
                   availableOrder = null;
                   alertedOrderId = null;
@@ -1730,7 +1702,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
             const Padding(
               padding: EdgeInsets.all(18),
               child: CaptainText(
-                'Captain Modules',
+                'Rider Modules',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
             ),

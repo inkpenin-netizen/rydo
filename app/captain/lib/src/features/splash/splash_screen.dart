@@ -3,10 +3,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../../core/captain_locale.dart';
+import '../../core/captain_api.dart';
 import '../../core/splash_config.dart';
 import 'package:video_player/video_player.dart';
 
 import '../onboarding/onboarding_screen.dart';
+import '../dashboard/dashboard_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -99,13 +101,19 @@ class _SplashScreenState extends State<SplashScreen>
     }
   }
 
-  void _continue() {
+  Future<void> _continue() async {
     if (!mounted || _leaving) return;
     _leaving = true;
     _safetyTimer?.cancel();
     _video?.pause();
+    final signedIn = await CaptainApi.instance.restoreSession();
+    if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(builder: (_) => const OnboardingScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => signedIn
+            ? const DashboardScreen()
+            : const OnboardingScreen(),
+      ),
     );
   }
 

@@ -59,7 +59,7 @@ function SplashEditor() {
       setPreviewReady(false);
       setMessage(
         videoId
-          ? "Published. Captains will see this video the next time they open the connected app."
+          ? "Published. Riders will see this video the next time they open the connected app."
           : "Restored the video bundled with the app.",
       );
       client.invalidateQueries({ queryKey: ["splash"] });
@@ -71,7 +71,7 @@ function SplashEditor() {
       <div>
         <h1>Splash video</h1>
         <p className="muted">
-          Manage the video shown when the Captain app opens.
+          Manage the video shown when the Rider app opens.
         </p>
       </div>
       <ErrorMessage error={config.error} />
@@ -124,7 +124,7 @@ function SplashEditor() {
               )}
               <p className="muted">
                 If the connection or video fails, the app falls back to its
-                bundled video. Captains can always skip.
+                bundled video. Riders can always skip.
               </p>
             </section>
             {canManage && (

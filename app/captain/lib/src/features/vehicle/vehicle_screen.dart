@@ -104,7 +104,7 @@ class _VehicleScreenState extends State<VehicleScreen> {
                   ),
                   const SizedBox(height: 20),
                   WelcomeButton(
-                    _busy ? 'Saving?' : 'Continue to Dashboard',
+                    _busy ? 'Saving…' : 'Submit application',
                     onPressed: _save,
                   ),
                 ],

@@ -98,6 +98,10 @@ model CaptainAccount {
   email String @default("")
   city String @default("")
   online Boolean @default(false)
+  latitude Float?
+  longitude Float?
+  locationAccuracy Float?
+  locationUpdatedAt DateTime?
   kyc Json @default("{}")
   vehicle Json @default("{}")
   settings Json @default("{\"language\":\"English\",\"notifications\":true,\"navigationApp\":\"Google Maps\"}")
@@ -333,5 +337,12 @@ model DeliveryPricing {
   nightChargePaise Int @default(0)
   taxIncluded Boolean @default(false)
   version Int @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+model DeliveryDispatchSettings {
+  environment String @id
+  radiusEnabled Boolean @default(true)
+  radiusMeters Int @default(5000)
   updatedAt DateTime @updatedAt
 }

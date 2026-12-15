@@ -58,7 +58,7 @@ class CaptainErrorScreen extends StatelessWidget {
     backgroundColor: Colors.white,
     appBar: AppBar(
       backgroundColor: Colors.white,
-      title: const CaptainText('MediRoute Captain'),
+      title: const CaptainText('MediRoute Rider'),
     ),
     body: SafeArea(
       child: Padding(

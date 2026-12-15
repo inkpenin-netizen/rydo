@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:captain/src/app.dart';
 import 'package:captain/src/core/captain_api.dart';
 import 'package:captain/src/core/module_catalog.dart';
@@ -7,6 +8,7 @@ import 'package:captain/src/core/captain_tabs.dart';
 import 'package:captain/src/features/errors/error_screen.dart';
 
 void main() {
+  FlutterSecureStorage.setMockInitialValues({});
   testWidgets('KYC and identity upload fit a small phone', (tester) async {
     tester.view.physicalSize = const Size(320, 642);
     tester.view.devicePixelRatio = 1;
@@ -15,7 +17,7 @@ void main() {
     await tester.pumpWidget(const CaptainApp(showSplash: false));
     Navigator.of(tester.element(find.byType(Scaffold).first)).pushNamed('/kyc');
     await tester.pumpAndSettle();
-    expect(find.text('Upload your documents'), findsOneWidget);
+    expect(find.text('Document Verification'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Identity Proof'));
     await tester.pumpAndSettle();
@@ -173,7 +175,7 @@ void main() {
                     : module.id == 'order_details'
                     ? 'Delivery Task'
                     : module.id == 'kyc'
-                    ? 'Upload your documents'
+                    ? 'Document Verification'
                     : module.id == 'support'
                     ? 'Help & Support'
                     : module.title,
@@ -225,20 +227,18 @@ void main() {
       'captain@example.com',
     );
     await tester.enterText(find.byType(TextFormField).at(2), '9876543210');
-    await _tap(tester, 'Send OTP');
-    await tester.enterText(find.byType(TextFormField).at(3), '123456');
+    expect(find.text('Send OTP'), findsNothing);
+    await tester.enterText(find.byType(TextFormField).at(3), 'test.rider');
+    await tester.enterText(find.byType(TextFormField).at(4), 'test-password');
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chennai').last);
     await tester.pumpAndSettle();
     await _tap(tester, 'Continue');
-    expect(find.text('Set up your login'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).first, 'test.rider');
-    await tester.enterText(find.byType(TextFormField).last, 'test-password');
-    await _tap(tester, 'Continue');
-    await tester.ensureVisible(find.text('Continue'));
-    await tester.tap(find.text('Continue'));
+    expect(find.text('Document Verification'), findsOneWidget);
+    await tester.ensureVisible(find.text('Verify & Continue'));
+    await tester.tap(find.text('Verify & Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Vehicle Management'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Next: Dashboard'), 150);

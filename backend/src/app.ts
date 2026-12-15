@@ -66,6 +66,9 @@ const log = (
 
 export function createApp(db: PrismaClient, config: Config) {
   const app = express();
+  // Render puts one reverse proxy in front of the service. Trust only that
+  // hop so rate limiting uses the client IP without trusting arbitrary headers.
+  if (process.env.RENDER === "true") app.set("trust proxy", 1);
   const secure = config.NODE_ENV === "production";
   const cookie = {
     httpOnly: true,
@@ -89,9 +92,13 @@ export function createApp(db: PrismaClient, config: Config) {
   });
   app.use(helmet());
   app.get("/openapi.json", (_req, res) => res.json(openapi));
-  app.use(cors({ origin: (origin, callback) => callback(null, origin === config.ADMIN_ORIGIN || origin === config.MOBILE_ORIGIN ? origin : false), credentials: true }));
+  // Captain clients authenticate with explicit bearer tokens, never cookies.
+  // Allow Flutter web origins (including changing local development ports).
+  // Mount before the credentialed dashboard policy so preflights end here.
+  app.use("/api/v1", cors({ origin: "*", credentials: false }));
   // Mobile bearer authentication is separate from dashboard cookie/CSRF rules.
   app.use("/api/v1", express.json({ limit: "512kb" }), captainAuthRoutes(db, config.JWT_SECRET), captainRoutes(db, config.JWT_SECRET, config.CAPTAIN_DELIVERY_ENVIRONMENT ?? "live"));
+  app.use(cors({ origin: (origin, callback) => callback(null, origin === config.ADMIN_ORIGIN || origin === config.MOBILE_ORIGIN ? origin : false), credentials: true }));
   app.use(express.json({ limit: "32kb" }), cookieParser());
   app.use("/api", (req, res, next) => {
     res.set("Cache-Control", "no-store");

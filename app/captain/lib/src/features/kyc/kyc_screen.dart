@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../../core/media_access.dart';
+import 'verification_layout.dart';
 import '../../core/app_palette.dart';
 import '../../core/captain_locale.dart';
 import '../../core/widgets/welcome_layout.dart';
@@ -102,41 +105,15 @@ class _KycScreenState extends State<KycScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => WelcomeLayout(
-    children: [
-      const WelcomeTitle('Upload your documents'),
-      for (var index = 0; index < titles.length; index++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            minVerticalPadding: 10,
-            minLeadingWidth: 40,
-            leading: Icon(icons[index], size: 32, color: AppPalette.ink),
-            title: CaptainText(
-              titles[index],
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: CaptainText(_files[index]?.name ?? details[index]),
-            trailing: Icon(
-              _files.containsKey(index)
-                  ? Icons.check_circle
-                  : Icons.arrow_circle_right_outlined,
-              color: _files.containsKey(index)
-                  ? AppPalette.navy
-                  : AppPalette.ink,
-              semanticLabel: _files.containsKey(index)
-                  ? context.tr('Selected')
-                  : null,
-            ),
-            onTap: _saving ? null : () => _open(index),
-          ),
-        ),
-      const SizedBox(height: 34),
-      if (_error != null)
-        Text(_error!, style: const TextStyle(color: Colors.red)),
-      WelcomeButton(_saving ? 'Uploading…' : 'Continue', onPressed: _submit),
-    ],
+  Widget build(BuildContext context) => VerificationLayout(
+    files: _files.map((key, value) => MapEntry(key, value.name)),
+    titles: titles,
+    details: details,
+    icons: icons,
+    saving: _saving,
+    error: _error,
+    onOpen: _open,
+    onSubmit: _submit,
   );
 }
 
@@ -173,11 +150,42 @@ class _DocumentPageState extends State<_DocumentPage> {
       _error = null;
     });
     try {
+      String? source = 'camera';
+      if (widget.index != 3) {
+        source = await showModalBottomSheet<String>(
+          context: context,
+          builder: (sheet) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.photo_library_outlined),
+                  title: const Text('Choose from gallery'),
+                  onTap: () => Navigator.pop(sheet, 'gallery'),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.folder_open),
+                  title: const Text('Choose image or PDF file'),
+                  onTap: () => Navigator.pop(sheet, 'file'),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (!mounted || source == null) return;
+      }
       final file = widget.index == 3
           ? await ImagePicker().pickImage(
               source: ImageSource.camera,
               preferredCameraDevice: CameraDevice.front,
               imageQuality: 85,
+              requestFullMetadata: false,
+            )
+          : source == 'gallery'
+          ? await ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              imageQuality: 85,
+              requestFullMetadata: false,
             )
           : await openFile(
               acceptedTypeGroups: [
@@ -203,6 +211,16 @@ class _DocumentPageState extends State<_DocumentPage> {
           _file = file;
           _size = size;
         });
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        if (isMediaPermissionError(error)) await showMediaAccessHelp(context);
+        if (mounted) {
+          setState(
+            () => _error =
+                'Could not access the image. Check permissions and try again.',
+          );
+        }
       }
     } catch (_) {
       if (mounted) {

@@ -8,6 +8,9 @@ import {
   publicCaptainProfile,
 } from "./captain-identity.js";
 import { HttpError } from "./errors.js";
+import { rateLimit } from "express-rate-limit";
+import { reverseGeocode } from "./captain-location.js";
+import { captainLocationInput, dispatchSettings, maxLocationAgeMs } from "./delivery/dispatch.js";
 import {
   captainOrder,
   getOrder,
@@ -85,6 +88,38 @@ export function captainRoutes(
       req,
     );
     next();
+  });
+  r.use((req, _res, next) => {
+    if (object(owner(req).kyc).status === "approved") return next();
+    if (/^\/(?:captain\/(?:me|kyc|documents|vehicle|settings)(?:\/|$)|auth\/logout$|support(?:\/|$)|notifications(?:\/|$))/.test(req.path)) return next();
+    next(new HttpError(403, "Your rider application is awaiting admin approval"));
+  });
+  r.post("/captain/location/address", rateLimit({
+    windowMs: 60_000, limit: 10,
+    keyGenerator: (req) => owner(req).id,
+    standardHeaders: "draft-8", legacyHeaders: false,
+    message: { error: "Please wait before refreshing your location again." },
+  }), async (req, res) => res.json(await reverseGeocode(req.body)));
+  r.get("/captain/dispatch", async (req, res) => res.json({
+    ...await dispatchSettings(db, environment), online: owner(req).online,
+  }));
+  r.put("/captain/location", async (req, res) => {
+    const body = captainLocationInput.parse(req.body);
+    const capturedAt = new Date(body.capturedAt);
+    if (Date.now() - capturedAt.getTime() > maxLocationAgeMs || capturedAt.getTime() > Date.now() + 10000)
+      throw new HttpError(400, "Location is stale. Get a fresh GPS position.");
+    await db.captainAccount.updateMany({
+      where: { id: owner(req).id, OR: [{ locationUpdatedAt: null }, { locationUpdatedAt: { lt: capturedAt } }] },
+      data: { latitude: body.latitude, longitude: body.longitude,
+        locationAccuracy: body.accuracy, locationUpdatedAt: capturedAt },
+    });
+    res.json({ ok: true });
+  });
+  r.delete("/captain/location", async (req, res) => {
+    await db.captainAccount.update({ where: { id: owner(req).id }, data: {
+      latitude: null, longitude: null, locationAccuracy: null, locationUpdatedAt: null,
+    } });
+    res.json({ ok: true });
   });
   const ownOrders = (req: Request) =>
     db.deliveryOrder.findMany({
@@ -375,6 +410,7 @@ export function captainRoutes(
     const delivered = own.filter((o) => o.status === "delivered");
     res.json({
       online: owner(req).online,
+      environment,
       newOrders: orders.filter((o) => o.status === "requested").length,
       inProgress: own.filter(
         (o) =>
@@ -640,7 +676,7 @@ export function captainAdminRoutes(
     const saved = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${id} FOR UPDATE`;
       const c = await tx.captainAccount.findUnique({ where: { id } });
-      if (!c) throw new HttpError(404, "Captain not found");
+      if (!c) throw new HttpError(404, "Rider not found");
       const kyc = object(c.kyc);
       if (body.kycStatus === "approved") {
         if (!object(c.vehicle).plate)

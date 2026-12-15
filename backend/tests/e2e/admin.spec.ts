@@ -41,6 +41,31 @@ test("unified captain pages load from the same authenticated API", async ({ page
     await expect(page.locator("main section [role=alert]")).toHaveCount(0);
   }
 });
+test("admin changes pickup radius and switches the distance filter off", async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Workspace overview' })).toBeVisible();
+  await page.goto('/delivery');
+  const form = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Live deliveries', exact: true }) });
+  await expect(form.getByLabel('live pickup radius in metres')).toHaveValue('5000');
+  await form.getByLabel('live pickup radius in metres').fill('7000');
+  await form.getByRole('button', { name: 'Save radius settings' }).click();
+  await expect(form.getByRole('status')).toHaveText('Radius settings saved.');
+  await page.reload();
+  await expect(form.getByLabel('live pickup radius in metres')).toHaveValue('7000');
+  await form.getByRole('checkbox').uncheck();
+  await form.getByRole('button', { name: 'Save radius settings' }).click();
+  await expect(form.getByText('Saved: Distance filter off', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(form.getByRole('checkbox')).not.toBeChecked();
+  await form.getByRole('checkbox').check();
+  await form.getByLabel('live pickup radius in metres').fill('5000');
+  await form.getByRole('button', { name: 'Save radius settings' }).click();
+  await expect(form.getByText('Saved: Within 5 km of pickup', { exact: true })).toBeVisible();
+});
+
 test("admin creates a role, a restricted account and a notification draft", async ({
   page,
 }) => {

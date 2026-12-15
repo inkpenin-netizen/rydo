@@ -10,7 +10,7 @@ class CaptainModule {
 
 const captainModules = <CaptainModule>[
   CaptainModule('onboarding', 'Onboarding', Icons.delivery_dining),
-  CaptainModule('login', 'Login / OTP', Icons.phone_android),
+  CaptainModule('login', 'Login', Icons.phone_android),
   CaptainModule('registration', 'Registration', Icons.person_add_alt_1),
   CaptainModule('kyc', 'KYC Verification', Icons.verified_user_outlined),
   CaptainModule('vehicle', 'Vehicle Management', Icons.two_wheeler),

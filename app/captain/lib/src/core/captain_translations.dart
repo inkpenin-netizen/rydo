@@ -6,7 +6,7 @@ const captainTranslations = <String, (String, String)>{
     "भरोसे के साथ डिलीवर करें।",
   ),
   "Welcome Back, ": ("மீண்டும் வரவேற்கிறோம், ", "फिर से स्वागत है, "),
-  "Captain!": ("கேப்டன்!", "कैप्टन!"),
+  "Rider!": ("ரைடர்!", "राइडर!"),
   "Enter your credentials": (
     "உள்நுழைவு விவரங்களை உள்ளிடவும்",
     "अपना लॉगिन विवरण दर्ज करें",
@@ -42,7 +42,7 @@ const captainTranslations = <String, (String, String)>{
   ),
   "Continue": ("தொடரவும்", "जारी रखें"),
   "Next": ("அடுத்து", "आगे"),
-  "New rider": ("புதிய டெலிவரி ஓட்டுநர்", "नए डिलीवरी राइडर"),
+  "New rider": ("புதிய ரைடர்", "नए राइडर"),
   "Login": ("உள்நுழையவும்", "लॉग इन करें"),
   "Login to portal": ("கணக்கில் உள்நுழையவும்", "पोर्टल में लॉग इन करें"),
   "Create your account": ("உங்கள் கணக்கை உருவாக்கவும்", "अपना खाता बनाएँ"),
@@ -91,6 +91,7 @@ const captainTranslations = <String, (String, String)>{
   "Delhi": ("டெல்லி", "दिल्ली"),
   "Pune": ("புனே", "पुणे"),
   "Coimbatore": ("கோயம்புத்தூர்", "कोयंबटूर"),
+  "Erode": ("ஈரோடு", "इरोड"),
   "Other": ("மற்றவை", "अन्य"),
   "Skip": ("தவிர்க்கவும்", "छोड़ें"),
   "Get Started": ("தொடங்கவும்", "शुरू करें"),
@@ -140,9 +141,9 @@ const captainTranslations = <String, (String, String)>{
   ),
   "Launching Soon": ("விரைவில் தொடக்கம்", "जल्द शुरू होगा"),
   "No Orders Yet": ("இதுவரை ஆர்டர்கள் இல்லை", "अभी कोई ऑर्डर नहीं है"),
-  "You're all set, Captain! New delivery requests will appear here.": (
-    "நீங்கள் தயாராக உள்ளீர்கள், கேப்டன்! புதிய டெலிவரி கோரிக்கைகள் இங்கே தோன்றும்.",
-    "आप तैयार हैं, कैप्टन! नए डिलीवरी अनुरोध यहाँ दिखाई देंगे।",
+  "You're all set, Rider! New delivery requests will appear here.": (
+    "நீங்கள் தயாராக உள்ளீர்கள், ரைடர்! புதிய டெலிவரி கோரிக்கைகள் இங்கே தோன்றும்.",
+    "आप तैयार हैं, राइडर! नए डिलीवरी अनुरोध यहाँ दिखाई देंगे।",
   ),
   "Searching for nearby orders...": ("அருகிலுள்ள ஆர்டர்களைத் தேடுகிறது…", "आस-पास के ऑर्डर खोजे जा रहे हैं…"),
   "You're currently offline. Go online to receive delivery requests.": (
@@ -206,12 +207,12 @@ const captainTranslations = <String, (String, String)>{
   ),
   "View Earnings": ("வருமானத்தைக் காணவும்", "कमाई देखें"),
   "Good Morning,": ("காலை வணக்கம்,", "सुप्रभात,"),
-  "Captain ID copied": (
+  "Rider ID copied": (
     "ஓட்டுநர் ஐடி நகலெடுக்கப்பட்டது",
     "राइडर आईडी कॉपी हुई",
   ),
-  "Captain ID: {id}": ("ஓட்டுநர் ஐடி: {id}", "राइडर आईडी: {id}"),
-  "Captain App": ("ஓட்டுநர் செயலி", "राइडर ऐप"),
+  "Rider ID: {id}": ("ஓட்டுநர் ஐடி: {id}", "राइडर आईडी: {id}"),
+  "Rider App": ("ஓட்டுநர் செயலி", "राइडर ऐप"),
   "KYC pending": ("KYC நிலுவையில் உள்ளது", "KYC लंबित है"),
   "Quick Actions": ("விரைவுச் செயல்கள்", "त्वरित कार्रवाइयाँ"),
   "Quick access": ("விரைவு அணுகல்", "त्वरित पहुँच"),
@@ -272,7 +273,7 @@ const captainTranslations = <String, (String, String)>{
   ),
   "KYC Verification": ("KYC சரிபார்ப்பு", "KYC सत्यापन"),
   "KYC VERIFICATION": ("KYC சரிபார்ப்பு", "KYC सत्यापन"),
-  "Verify your identity to activate\nyour Captain account": (
+  "Verify your identity to activate\nyour Rider account": (
     "உங்கள் ஓட்டுநர் கணக்கைச் செயல்படுத்த\nஅடையாளத்தைச் சரிபார்க்கவும்",
     "राइडर खाता सक्रिय करने के लिए\nअपनी पहचान सत्यापित करें",
   ),
@@ -328,9 +329,9 @@ const captainTranslations = <String, (String, String)>{
   "Back": ("பின்னால்", "वापस"),
   "Verified": ("சரிபார்க்கப்பட்டது", "सत्यापित"),
   "Profile saved": ("சுயவிவரம் சேமிக்கப்பட்டது", "प्रोफ़ाइल सहेजी गई"),
-  "Sign in with the Captain API to edit your profile.": (
-    "சுயவிவரத்தைத் திருத்த Captain API மூலம் உள்நுழையவும்.",
-    "प्रोफ़ाइल संपादित करने के लिए Captain API से साइन इन करें।",
+  "Sign in with the Rider API to edit your profile.": (
+    "சுயவிவரத்தைத் திருத்த Rider API மூலம் உள்நுழையவும்.",
+    "प्रोफ़ाइल संपादित करने के लिए Rider API से साइन इन करें।",
   ),
   "Change photo": ("படத்தை மாற்றவும்", "फ़ोटो बदलें"),
   "Remove photo": ("படத்தை நீக்கவும்", "फ़ोटो हटाएँ"),
@@ -407,9 +408,9 @@ const captainTranslations = <String, (String, String)>{
   "Registration": ("பதிவு", "पंजीकरण"),
   "Login / OTP": ("உள்நுழைவு / OTP", "लॉग इन / OTP"),
   "All modules": ("அனைத்துப் பிரிவுகள்", "सभी मॉड्यूल"),
-  "Captain Modules": ("ஓட்டுநர் செயலிப் பிரிவுகள்", "राइडर ऐप के मॉड्यूल"),
+  "Rider Modules": ("ஓட்டுநர் செயலிப் பிரிவுகள்", "राइडर ऐप के मॉड्यूल"),
   "Choose a module": ("பிரிவைத் தேர்ந்தெடுக்கவும்", "मॉड्यूल चुनें"),
-  "Captain": ("ஓட்டுநர்", "राइडर"),
+  "Rider": ("ஓட்டுநர்", "राइडर"),
   "Previous: {section}": ("முந்தையது: {section}", "पिछला: {section}"),
   "Next: {section}": ("அடுத்தது: {section}", "अगला: {section}"),
   "Welcome Back": ("மீண்டும் வரவேற்கிறோம்", "वापसी पर स्वागत है"),
@@ -460,7 +461,7 @@ const captainTranslations = <String, (String, String)>{
     "முகப்புப் பலகைக்குச் செல்லவும்",
     "डैशबोर्ड पर जाएँ",
   ),
-  "Good Morning, Captain!": ("காலை வணக்கம், ஓட்டுநரே!", "सुप्रभात, राइडर!"),
+  "Good Morning, Rider!": ("காலை வணக்கம், ஓட்டுநரே!", "सुप्रभात, राइडर!"),
   "Your delivery overview": (
     "உங்கள் டெலிவரி சுருக்கம்",
     "आपकी डिलीवरी का सारांश",
@@ -845,7 +846,7 @@ const captainTranslations = <String, (String, String)>{
     "உள்நுழைந்து, முகப்பிலிருந்து ஆன்லைனுக்குச் சென்று, செயலியைத் திறந்து வைத்திருங்கள்.",
     "साइन इन करें, होम से ऑनलाइन जाएँ और ऐप खुला रखें।",
   ),
-  "A request may expire or another captain may accept it first.": (
+  "A request may expire or another rider may accept it first.": (
     "கோரிக்கை காலாவதியாகலாம் அல்லது மற்றோர் ஓட்டுநர் முதலில் ஏற்கலாம்.",
     "अनुरोध की समय-सीमा समाप्त हो सकती है या कोई दूसरा राइडर उसे पहले स्वीकार कर सकता है।",
   ),
@@ -919,7 +920,7 @@ const captainTranslations = <String, (String, String)>{
     "உள்ளூர் மேம்பாட்டு API தரவை JSON கோப்பில் சேமிக்கிறது. இந்தச் செயலிக்கு உற்பத்திச் சேமிப்பு வழங்குநரோ பணியாளர் கொண்ட ஆதரவுச் சேவையோ இல்லை. இந்தப் பதிப்பில் உண்மையான அடையாள ஆவணங்களையோ முக்கியமான வாடிக்கையாளர் தகவல்களையோ உள்ளிட வேண்டாம்.",
     "स्थानीय विकास API डेटा को JSON फ़ाइल में सहेजता है। इस ऐप में प्रोडक्शन स्टोरेज प्रदाता या कर्मचारियों वाली सहायता सेवा नहीं है। इस संस्करण में असली पहचान दस्तावेज़ या संवेदनशील ग्राहक जानकारी दर्ज न करें।",
   ),
-  "You can update your name, email, city, and photo in Profile. Settings lets you turn notifications off and request account deletion. Deletion is blocked while an active delivery is unresolved; completed order records remain without a captain link in this development store.": (
+  "You can update your name, email, city, and photo in Profile. Settings lets you turn notifications off and request account deletion. Deletion is blocked while an active delivery is unresolved; completed order records remain without a rider link in this development store.": (
     "சுயவிவரத்தில் பெயர், மின்னஞ்சல், நகரம் மற்றும் படத்தைப் புதுப்பிக்கலாம். அமைப்புகளில் அறிவிப்புகளை அணைக்கவும் கணக்கை நீக்கக் கோரவும் முடியும். செயலில் உள்ள டெலிவரி முடியும் வரை கணக்கை நீக்க முடியாது. முடிந்த ஆர்டர்களின் பதிவுகள் ஓட்டுநர் இணைப்பின்றி மேம்பாட்டுத் தரவகத்தில் இருக்கும்.",
     "प्रोफ़ाइल में अपना नाम, ईमेल, शहर और फ़ोटो बदल सकते हैं। सेटिंग्स में सूचनाएँ बंद कर सकते हैं और खाता हटाने का अनुरोध कर सकते हैं। सक्रिय डिलीवरी का समाधान होने तक खाता नहीं हटाया जा सकता। पूरे हुए ऑर्डर के रिकॉर्ड इस विकास संग्रह में राइडर से जुड़े बिना बने रहते हैं।",
   ),
@@ -1048,7 +1049,7 @@ const captainTranslations = <String, (String, String)>{
     "लॉगिन की जानकारी पहले से सेट है।",
   ),
   "No rider account found for that phone number.": (
-    "அந்தக் கைபேசி எண்ணுக்கு ஓட்டுநர் கணக்கு கிடைக்கவில்லை.",
+    "அந்தக் கைபேசி எண்ணுக்கு ரைடர் கணக்கு கிடைக்கவில்லை.",
     "इस मोबाइल नंबर से कोई राइडर खाता नहीं मिला।",
   ),
   "Sign in with your password.": (

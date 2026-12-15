@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { HttpError } from '../errors.js';
 import { bookingInput, quoteInput, hash, numeric, publicBase, photoLink, type Environment, type Captain, partnerConfig } from './config.js';
 import { priceRoute } from './pricing.js';
+import { dispatchContext, withinPickupRadius } from './dispatch.js';
 const include = { quote: true, photos: { select: { id: true, stage: true, createdAt: true } }, events: { orderBy: { version: 'asc' as const } } } as const;
 export type Order = Prisma.DeliveryOrderGetPayload<{ include: typeof include }>;
 const eventNames: Record<string, string> = { accepted: 'rider_assigned', picked_up: 'picked_up', delivered: 'delivered', failed: 'failed', cancelled: 'cancelled', return_requested: 'return_requested', returned: 'returned' };
@@ -20,11 +21,11 @@ export function captainOrder(o: Order) {
   const drop = o.dropoff as Record<string, unknown>;
   return { id: o.id, externalOrderId: o.externalOrderId, status: o.status, captainId: o.captainId, store: o.pickup,
     customer: ['picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested', 'returned'].includes(o.status) ? drop : o.status === 'requested' ? { area: drop.area } : {},
-    items: 1, fee: o.quote.captainFeePaise / 100, paymentMode: 'PREPAID', proofMode: 'photo',
+    items: 1, fee: o.quote.captainFeePaise / 100, paymentMode: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? ((o.pickup as Record<string, unknown>).demoPaymentMode ?? 'PREPAID') : 'PREPAID', proofMode: 'photo',
     deliveryRouteKm: o.quote.distanceSource === 'road_route' ? o.quote.distanceMeters / 1000 : null,
     estimatedMinutes: Math.ceil(o.quote.durationSeconds / 60), createdAt: o.createdAt, expiresAt: o.assignmentDeadline,
     events: o.events.map(e => ({ status: (e.payload as any).internalStatus, at: e.createdAt.toISOString() })), failureReason: o.failureReason,
-    returnRequired: !!o.pickupAt && ['failed', 'return_requested'].includes(o.status), partner: 'urpharmacy', environment: o.environment };
+    returnRequired: !!o.pickupAt && ['failed', 'return_requested'].includes(o.status), partner: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? 'demo' : 'urpharmacy', environment: o.environment };
 }
 export async function createQuote(db: PrismaClient, environment: Environment, raw: unknown) {
   const body = quoteInput.parse(raw), pricing = await db.deliveryPricing.findUnique({ where: { environment } });
@@ -69,7 +70,7 @@ export async function book(db: PrismaClient, environment: Environment, raw: unkn
 async function addEvent(tx: Prisma.TransactionClient, o: Order, type: string, photoId?: string) {
   await tx.deliveryEvent.create({ data: { orderId: o.id, version: o.version, environment: o.environment, type,
     payload: { bookingId: o.id, externalOrderId: o.externalOrderId, status: partnerStatus(o.status), internalStatus: o.status,
-      rider: o.captain ?? null, trackingUrl: `${publicBase()}/api/delivery/track/${o.trackingToken}`, reason: o.failureReason, photoId: photoId ?? null } } });
+      rider: o.captain ?? null, trackingUrl: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? null : `${publicBase()}/api/delivery/track/${o.trackingToken}`, reason: o.failureReason, photoId: photoId ?? null } } });
 }
 export async function cancel(db: PrismaClient, environment: Environment, id: string, reason: string) {
   return db.$transaction(async tx => {
@@ -83,7 +84,10 @@ export async function cancel(db: PrismaClient, environment: Environment, id: str
 export async function listForCaptain(db: PrismaClient, environment: Environment, c: Captain) {
   const eligible = c.online && (environment === 'test' || c.kycApproved);
   const busy = await db.deliveryOrder.findUnique({ where: { activeCaptainKey: `${environment}:${c.id}` }, select: { id: true } });
-  return db.deliveryOrder.findMany({ where: { environment, OR: [{ captainId: c.id }, ...(eligible && !busy ? [{ status: 'requested', assignmentDeadline: { gt: new Date() } }] : [])] }, include, orderBy: { createdAt: 'desc' } });
+  const rows = await db.deliveryOrder.findMany({ where: { environment, OR: [{ captainId: c.id }, ...(eligible && !busy ? [{ status: 'requested', assignmentDeadline: { gt: new Date() } }] : [])] }, include, orderBy: { createdAt: 'desc' } });
+  if (!rows.some(o => o.captainId !== c.id)) return rows;
+  const { settings, captain } = await dispatchContext(db, environment, c.id);
+  return rows.filter(o => o.captainId === c.id || withinPickupRadius(settings, captain, o.pickup));
 }
 const actionInput = z.object({ action: z.enum(['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested', 'returned']),
   sealIntact: z.boolean().optional(), proofType: z.literal('photo').optional(), photo: z.string().max(470000).optional(), reason: z.enum(['rider_cancelled', 'customer_not_reachable']).optional() }).strict();
@@ -99,7 +103,7 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${c.id} FOR UPDATE`;
     const account = await tx.captainAccount.findUnique({ where: { id: c.id } });
     if (account) {
-      if (!account.active) throw new HttpError(403, 'Captain account is unavailable');
+      if (!account.active) throw new HttpError(403, 'Rider account is unavailable');
       const vehicle = account.vehicle as Record<string, unknown>, kyc = account.kyc as Record<string, unknown>;
       c = { id: account.id, name: account.name, phone: account.phone, online: account.online, vehicleNumber: String(vehicle.plate ?? ''), kycApproved: kyc.status === 'approved' };
     }
@@ -109,7 +113,10 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     if (next === 'accepted') {
       if (o.status !== 'requested' || o.assignmentDeadline <= new Date()) throw new HttpError(409, 'Order is no longer available');
       if (!c.vehicleNumber) throw new HttpError(400, 'Register your vehicle before accepting an order');
-      if (!c.online || (environment === 'live' && !c.kycApproved)) throw new HttpError(403, 'Captain must be online and approved');
+      if (!c.online || (environment === 'live' && !c.kycApproved)) throw new HttpError(403, 'Rider must be online and approved');
+      const dispatch = await dispatchContext(tx, environment, c.id);
+      if (!withinPickupRadius(dispatch.settings, dispatch.captain, o.pickup))
+        throw new HttpError(409, 'A fresh, accurate location within the pickup radius is required to accept this order');
     } else if (o.captainId !== c.id) throw new HttpError(404, 'Order not found');
     const transitions: Record<string, string[]> = { requested: ['accepted'], accepted: ['at_pickup', 'failed'], at_pickup: ['picked_up', 'failed'], picked_up: ['at_delivery'], at_delivery: ['delivered', 'failed'], failed: ['return_requested'], return_requested: ['returned'] };
     if (!(transitions[o.status] ?? []).includes(next)) throw new HttpError(409, `Cannot move ${o.status} to ${next}`);
@@ -125,7 +132,7 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     const updated = await tx.deliveryOrder.update({ where: { id }, data, include });
     await addEvent(tx, updated, eventNames[next] ?? 'status_updated', savedPhoto?.id); return getOrder(tx, environment, id);
   }); } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new HttpError(409, 'Captain already has an active delivery'); throw error;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new HttpError(409, 'Rider already has an active delivery'); throw error;
   }
 }
 export async function expireUnassigned(db: PrismaClient) {

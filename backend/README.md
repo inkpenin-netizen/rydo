@@ -7,6 +7,14 @@ API at /api, and public splash configuration at /api/public, using one PostgreSQ
 database. The retired standalone server code has been removed; this is the only backend.
 Both clients default to https://rydo-k9sq.onrender.com.
 
+For local demo dispatch, set CAPTAIN_DELIVERY_ENVIRONMENT=test in the backend
+and API_PROXY_TARGET=http://localhost:4100 in the admin frontend's .env.local.
+Restart both services after changing these settings. Manually created demo
+orders publish atomically to the test delivery queue for 24 hours; seeded demo
+history stays isolated. Test captains must be online and register a vehicle to
+accept orders. Live orders still require KYC approval. Demo pickup/dropoff points
+are simulated city locations, and test fees use the demo's 20% commission.
+
 Captain authentication uses Firebase phone verification and isolated bearer
 sessions. Admin authentication uses existing cookies, origin checks and role
 permissions. Sharing a backend does not grant captains administrator access.
@@ -26,8 +34,10 @@ the existing MobileAccount/campaign tables, linked by the verified Firebase UID.
    GOOGLE_APPLICATION_CREDENTIALS to /etc/secrets/<your-file>.json.
 4. Set ADMIN_ORIGIN to the exact dashboard origin. Set NEXT_PUBLIC_API_URL in
    the admin frontend to this same API URL. Host dashboard and API on same-site
-   domains for the existing strict cookie authentication. Set MOBILE_ORIGIN only
-   for an exact Flutter web origin; native Android/iOS do not need an Origin.
+   domains for the existing strict cookie authentication. Captain routes under
+   /api/v1 allow browser origins without cookies and use bearer authentication;
+   Flutter web development ports do not require MOBILE_ORIGIN configuration.
+   MOBILE_ORIGIN remains available for other existing mobile browser routes.
 5. Set CAPTAIN_DELIVERY_ENVIRONMENT=live for real orders. An isolated test
    deployment may use test; the phone cannot select this environment. Configure
    delivery pricing, partner keys, DELIVERY_PUBLIC_URL and DELIVERY_LINK_SECRET
@@ -130,6 +140,32 @@ Back up PostgreSQL using `pg_dump` and test restoration into an isolated databas
 Dependency audits currently report zero vulnerabilities in both new projects. Compatible `effect` and `ws` overrides address advisories in transitive dependencies; retain and review these overrides when upgrading.
 
 **Release is blocked:** optional MFA and recovery, distributed IP rate limiting, zone/resource-scoped permissions, forced password change, full security review, cloud image testing, worker crash/restart recovery tests, real-device FCM/APNs tests, mobile inbox/deep links, and the operational modules listed in the implementation report. Current HTTP errors intentionally mask internal database and provider details.
+
+## Captain splash video
+
+## Captain pickup radius
+
+Apply migrations and regenerate Prisma before deploying the updated API:
+`npm run db:generate` and `npm run db:migrate`. The migration adds nullable
+captain GPS fields and test/live dispatch settings, both enabled at 5000 metres.
+Rebuild/deploy the admin and Captain clients alongside this API. Existing
+captains need a fresh GPS update before new orders become visible.
+
+Admin **App deliveries > Captain pickup radius** accepts 100–100000 metres and
+an on/off switch, independently for test and live. Viewing requires
+`delivery.view`; saving requires `delivery.manage` and creates an audit entry.
+`PUT /api/admin/delivery/dispatch/:environment` accepts
+`{ "radiusEnabled": true, "radiusMeters": 5000 }`.
+
+Authenticated captains send `PUT /api/v1/captain/location` with latitude,
+longitude, accuracy (metres), and capturedAt (UTC ISO time). Only the most recent
+position is retained. Missing, over-120-second-old or over-200-metre-accuracy
+positions cannot receive new orders, even when distance filtering is disabled. The radius is
+straight-line distance to pickup, not road distance. Lists, detail access,
+bridge reads and transactional acceptance enforce the same rule. Assigned
+orders remain accessible. Turning the filter off retains online/KYC/busy rules.
+The app updates location every 30 seconds while online in the foreground;
+background delivery notifications/tracking are not added by this feature.
 
 ## Captain splash video
 

@@ -16,6 +16,58 @@ address. Use an empty CAPTAIN_API_URL only for the existing offline demo flow.
 Release API URLs must use HTTPS. Splash configuration uses the same API URL;
 ADMIN_API_URL and a second Captain service are no longer used.
 
+## Current location
+
+The signed-in dashboard has a Current location card. Tap refresh to request
+foreground location permission and read GPS coordinates and accuracy. Disabled
+GPS and permanently denied permissions offer a settings shortcut. Signed-in
+entry requests foreground location access once. A location-required screen
+blocks signed-in work if GPS or permission is disabled; service events, resume
+checks and a two-second foreground check detect changes. The app requests
+offline status and clears the last position when access is lost. Restore access
+and go online again to receive orders. The OS remains free to disable location.
+While online, GPS refreshes every 30 seconds and on resume. Later polling never
+opens repeated permission prompts. This does not run in the background.
+
+Address lookup uses the authenticated POST /api/v1/captain/location/address
+endpoint, limited to 10 requests per captain per minute. Set GOOGLE_MAPS_API_KEY
+in backend/.env locally and in the hosted backend environment on deployment;
+enable Google's Geocoding API. Never put the server key in Flutter build defines.
+Coordinates remain visible if address lookup fails. The latest coordinates,
+accuracy and capture time are stored on the captain account for nearby dispatch.
+Address lookup sends coordinates to Google only when refresh is tapped.
+
+Admin > App deliveries > Captain pickup radius controls test/live filtering
+separately. Default: enabled, 5000 metres (5 km), measured in a straight line
+from captain to pickup. Admins with delivery.manage can change 100–100000 metres
+or disable the distance filter. Other eligibility rules still apply when off.
+Missing GPS, accuracy worse than 200 metres and positions older than 120 seconds
+block new offers and acceptance even when the distance filter is off. Enabled
+radius filtering also requires pickup coordinates. Assigned orders stay in the
+account and are accessible after restoring location permission. Accepted work is never
+unassigned because of a radius change. Location failure invalidates the last
+position; offline devices naturally expire after two minutes.
+
+Apply backend migrations (`npm run db:migrate`) and regenerate Prisma before
+deploying this feature. Existing captains must open the updated app and grant
+location access before they can receive new offers with the default filter.
+
+Restart the backend after changing its environment. Deploy the endpoint and key
+to the hosted backend before using the default API URL, or use the local API URL
+above. Rebuild the app to include the location plugin and native permissions.
+On a physical phone, test permission grant/denial, disabled GPS, refresh outdoors,
+and address lookup. iOS builds and device validation require macOS/Xcode.
+
+## Photo and camera access
+
+Profile photos and KYC images use the system image picker; KYC also offers a
+file/PDF chooser. Selfies and delivery proof use the camera. Android's photo
+picker grants access to selected images without broad storage permission.
+iOS usage descriptions cover photos and camera; selected-photo access is enough
+and full metadata is not requested. Permission denial offers an Open settings
+action and never submits an image. Native permission dialogs must still be
+validated on physical Android and iOS devices.
+
 ## Firebase authentication
 
 Android uses android/app/google-services.json and iOS uses

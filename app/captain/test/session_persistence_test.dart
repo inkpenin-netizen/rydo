@@ -1,0 +1,41 @@
+import 'dart:convert';
+
+import 'package:captain/src/core/captain_api.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  FlutterSecureStorage.setMockInitialValues({});
+  final api = CaptainApi.instance;
+
+  test('reopens a saved session and clears it on logout', () async {
+    await api.saveSession('saved-token');
+    api.token = null; // Simulate a new app process.
+
+    await http.runWithClient(() async {
+      expect(await api.restoreSession(), isTrue);
+      expect(api.token, 'saved-token');
+      await api.clearSession();
+      expect(await api.restoreSession(), isFalse);
+      expect(api.token, isNull);
+    }, () => MockClient((request) async {
+      expect(request.headers['authorization'], 'Bearer saved-token');
+      return http.Response(jsonEncode({'kyc': {'status': 'approved'}}), 200);
+    }));
+  });
+
+  test('expired saved session is discarded', () async {
+    await api.saveSession('expired-token');
+    api.token = null;
+
+    await http.runWithClient(() async {
+      expect(await api.restoreSession(), isFalse);
+      expect(api.token, isNull);
+      expect(await api.restoreSession(), isFalse);
+    }, () => MockClient((_) async =>
+        http.Response(jsonEncode({'error': 'Session expired'}), 401)));
+  });
+}
