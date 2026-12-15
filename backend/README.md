@@ -143,6 +143,32 @@ Dependency audits currently report zero vulnerabilities in both new projects. Co
 
 ## Captain splash video
 
+## Captain pickup radius
+
+Apply migrations and regenerate Prisma before deploying the updated API:
+`npm run db:generate` and `npm run db:migrate`. The migration adds nullable
+captain GPS fields and test/live dispatch settings, both enabled at 5000 metres.
+Rebuild/deploy the admin and Captain clients alongside this API. Existing
+captains need a fresh GPS update before new orders become visible.
+
+Admin **App deliveries > Captain pickup radius** accepts 100–100000 metres and
+an on/off switch, independently for test and live. Viewing requires
+`delivery.view`; saving requires `delivery.manage` and creates an audit entry.
+`PUT /api/admin/delivery/dispatch/:environment` accepts
+`{ "radiusEnabled": true, "radiusMeters": 5000 }`.
+
+Authenticated captains send `PUT /api/v1/captain/location` with latitude,
+longitude, accuracy (metres), and capturedAt (UTC ISO time). Only the most recent
+position is retained. Missing, over-120-second-old or over-200-metre-accuracy
+positions cannot receive new orders, even when distance filtering is disabled. The radius is
+straight-line distance to pickup, not road distance. Lists, detail access,
+bridge reads and transactional acceptance enforce the same rule. Assigned
+orders remain accessible. Turning the filter off retains online/KYC/busy rules.
+The app updates location every 30 seconds while online in the foreground;
+background delivery notifications/tracking are not added by this feature.
+
+## Captain splash video
+
 Run `npm run db:generate` and `npm run db:migrate` after updating the backend.
 The new `SplashVideo` and `AppSplash` tables store uploads and the published
 selection. Uploads use the existing Supabase storage credentials and public

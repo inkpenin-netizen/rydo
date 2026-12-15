@@ -179,7 +179,7 @@ export function ActionDialog({
   const targetModule =
     action === "Assign shop"
       ? "shops"
-      : action === "Assign captain"
+      : action === "Assign rider"
         ? "captains"
         : null;
   const targets = targetModule
@@ -231,7 +231,7 @@ export function ActionDialog({
         </p>
         {targetModule && (
           <label>
-            {targetModule === "shops" ? "Medical shop" : "Eligible captain"}
+            {targetModule === "shops" ? "Medical shop" : "Eligible rider"}
             <select
               required
               value={targetId}
@@ -241,7 +241,7 @@ export function ActionDialog({
                 Choose{" "}
                 {targetModule === "shops"
                   ? "an active shop"
-                  : "an available captain"}
+                  : "an available rider"}
               </option>
               {targets.map((r) => (
                 <option key={r.id} value={r.id}>

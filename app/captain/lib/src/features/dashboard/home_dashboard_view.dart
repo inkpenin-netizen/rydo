@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/captain_locale.dart';
+import '../../core/widgets/current_location_card.dart';
 import '../support/support_screen.dart';
 import '../profile/profile_screen.dart' show captainProfilePhoto;
 
@@ -159,6 +160,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                             ),
                           ),
                         _summary(),
+                        if (!widget.demo) const CurrentLocationCard(),
                         const SizedBox(height: 16),
                         _earnings(),
                         const SizedBox(height: 16),
@@ -218,7 +220,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         ),
                         const SizedBox(height: 4),
                         CaptainText(
-                          '${widget.profile?['name'] ?? (widget.demo ? 'Suryaprakash S.' : 'Captain')}',
+                          '${widget.profile?['name'] ?? (widget.demo ? 'Suryaprakash S.' : 'Rider')}',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

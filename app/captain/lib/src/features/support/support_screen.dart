@@ -43,7 +43,7 @@ const _faqs = [
   (
     'orders',
     'Why can’t I see an order?',
-    'A request may expire or another captain may accept it first.',
+    'A request may expire or another rider may accept it first.',
   ),
   (
     'wallet',
@@ -78,7 +78,7 @@ const _faqs = [
   (
     'app',
     'Why is my GPS not working?',
-    'Turn on device location and allow location access for the captain app.',
+    'Turn on device location and allow location access for the rider app.',
   ),
   (
     'app',
@@ -519,7 +519,7 @@ class _WelcomeBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const CaptainText(
-                        'How can we help, Captain?',
+                        'How can we help, Rider?',
                         style: TextStyle(
                           fontSize: 24,
                           height: 1.1,

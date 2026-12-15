@@ -211,7 +211,7 @@ function AnalyticsView({
               remove: () => setShop(""),
             }] : []),
             ...(captainId ? [{
-              label: "Captain",
+              label: "Rider",
               value: workspace.data?.modules.captains.find((captain) => captain.id === captainId)?.name ?? captainId,
               remove: () => setCaptain(""),
             }] : []),
@@ -276,12 +276,12 @@ function AnalyticsView({
                 </select>
               </label>
               <label>
-                Captain
+                Rider
                 <select
                   value={captainId}
                   onChange={(e) => setCaptain(e.target.value)}
                 >
-                  <option value="">All captains</option>
+                  <option value="">All riders</option>
                   {workspace.data?.modules.captains
                     .filter((c) => !city || c.city === city)
                     .map((c) => (
@@ -327,7 +327,7 @@ function AnalyticsView({
                   href: "/demo/dispatch",
                 },
                 {
-                  label: "Online captains",
+                  label: "Online riders",
                   value: k.onlineCaptains,
                   caption: `${k.busyCaptains} busy · ${k.offlineCaptains} offline`,
                   icon: Users,
@@ -341,7 +341,7 @@ function AnalyticsView({
                   href: "/demo/orders",
                 },
                 {
-                  label: "Captain earnings",
+                  label: "Rider earnings",
                   value: money(k.captainEarnings),
                   caption: "Selected delivery period",
                   icon: Wallet,
@@ -350,7 +350,7 @@ function AnalyticsView({
                 {
                   label: "Pending KYC reviews",
                   value: k.pendingKyc,
-                  caption: `${k.totalCaptains} total captains`,
+                  caption: `${k.totalCaptains} total riders`,
                   icon: ShieldCheck,
                   href: "/demo/kyc",
                 },
@@ -370,7 +370,7 @@ function AnalyticsView({
                         .showRevenue === false
                     ) &&
                     !(
-                      metric.label === "Captain earnings" &&
+                      metric.label === "Rider earnings" &&
                       workspace.data?.modules["dashboard-config"]?.[0]?.fields
                         .showEarnings === false
                     ),
@@ -537,8 +537,8 @@ function AnalyticsView({
             </div>
             <div className="chart-grid equal">
               <section className="card">
-                <h2>Revenue & captain earnings</h2>
-                <p className="muted">Delivery fees and captain share in INR</p>
+                <h2>Revenue & rider earnings</h2>
+                <p className="muted">Delivery fees and rider share in INR</p>
                 <div className="chart-box">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.trend}>
@@ -568,7 +568,7 @@ function AnalyticsView({
                       />
                       <Bar
                         isAnimationActive={false}
-                        name="Captain earnings"
+                        name="Rider earnings"
                         dataKey="earnings"
                         fill="#3EF0D6"
                         radius={[3, 3, 0, 0]}
@@ -625,7 +625,7 @@ function AnalyticsView({
                       <div>
                         <h2>Fleet overview</h2>
                         <p className="muted">
-                          Fictional captain locations · schematic map
+                          Fictional rider locations · schematic map
                         </p>
                       </div>
                       <Link className="text-link" href="/demo/tracking">
@@ -710,7 +710,7 @@ function AnalyticsView({
                           <th>Order</th>
                           <th>Customer</th>
                           <th>Shop</th>
-                          <th>Captain</th>
+                          <th>Rider</th>
                           <th>Fee</th>
                           <th>Status</th>
                         </tr>
@@ -798,7 +798,7 @@ function AnalyticsView({
                     <h2>
                       {reports
                         ? "Download operational reports"
-                        : "Captain performance"}
+                        : "Rider performance"}
                     </h2>
                     <div className="row">
                       <select
@@ -809,7 +809,7 @@ function AnalyticsView({
                         <option value="orders">Daily order report</option>
                         <option value="revenue">Revenue report</option>
                         <option value="captains">
-                          Captain performance report
+                          Rider performance report
                         </option>
                         <option value="shops">Medical shop report</option>
                       </select>
@@ -829,7 +829,7 @@ function AnalyticsView({
                     <table>
                       <thead>
                         <tr>
-                          <th>Captain</th>
+                          <th>Rider</th>
                           <th>City</th>
                           <th>Deliveries</th>
                           <th>Earnings</th>

@@ -561,7 +561,7 @@ export function seedWorkspace(now = new Date()): Workspace {
         title: name,
         description:
           "A fictional Pickus announcement for demonstration purposes.",
-        audience: ["All captains", "Online captains", "Pending KYC"][i % 3],
+        audience: ["All riders", "Online riders", "Pending KYC"][i % 3],
         category: ["INCENTIVE", "TRAINING", "KYC", "GENERAL"][i % 4],
         destination: "HOME",
         recipients: i === 0 ? 36 : i === 1 ? 21 : i === 5 ? 28 : 0,
@@ -576,7 +576,7 @@ export function seedWorkspace(now = new Date()): Workspace {
   add(
     "app-config",
     "CFG-1",
-    "Pickus Captain",
+    "Pickus Rider",
     "PUBLISHED",
     "Chennai",
     {
@@ -596,7 +596,7 @@ export function seedWorkspace(now = new Date()): Workspace {
   [
     "Privacy Policy",
     "Terms and Conditions",
-    "Captain Agreement",
+    "Rider Agreement",
     "Medical Package Handling Policy",
     "Cancellation Policy",
     "Data Deletion Policy",

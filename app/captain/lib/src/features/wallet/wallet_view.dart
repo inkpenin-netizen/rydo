@@ -337,7 +337,7 @@ class _WalletViewState extends State<WalletView> {
       subtitle: CaptainText(
         _api.enabled
             ? 'Bank payouts are currently unavailable'
-            : 'Connect to the captain service to view your wallet',
+            : 'Connect to the rider service to view your wallet',
         style: const TextStyle(color: _muted),
       ),
       trailing: const Icon(Icons.lock_outline_rounded, color: _muted, size: 20),

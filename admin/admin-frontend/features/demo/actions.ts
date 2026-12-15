@@ -25,7 +25,7 @@ export function availableActions(
     allowed = [
       ...(["NEW", "SHOP_ASSIGNED"].includes(status) ? ["Assign shop"] : []),
       ...(["READY_FOR_PICKUP", "CAPTAIN_ASSIGNED"].includes(status)
-        ? ["Assign captain"]
+        ? ["Assign rider"]
         : []),
       ...(next.includes(status) ? ["Advance order"] : []),
       ...([

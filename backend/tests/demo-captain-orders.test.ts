@@ -10,6 +10,8 @@ test('manual demo orders publish once to test deliveries and remain hidden from 
  const row=saveRecord(workspace,'orders',null,{name:'App test',customer:'Test customer',city:'Chennai',area:'Central',paymentMethod:'PREPAID',amount:19900,distanceKm:4,package:'Test parcel'},'Test admin');
  const quotes:any[]=[]; const orders:any[]=[];
  const db:any={
+  deliveryDispatchSettings: { findUnique: async () => ({ radiusEnabled: false, radiusMeters: 5000 }) },
+  captainAccount: { findUnique: async () => ({ latitude: 13, longitude: 80, locationAccuracy: 10, locationUpdatedAt: new Date() }) },
   deliveryQuote:{create:async({data}:any)=>{const q={id:'quote-1',...data};quotes.push(q);return q;}},
   deliveryOrder:{
    findUnique:async({where}:any)=>where.activeCaptainKey ? null : orders.find(o=>o.environment===where.environment_externalOrderId.environment&&o.externalOrderId===where.environment_externalOrderId.externalOrderId),

@@ -5,6 +5,7 @@ import 'package:captain/src/app.dart';
 import 'package:captain/src/core/captain_api.dart';
 import 'package:captain/src/features/order_request/package_orders_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -148,13 +149,19 @@ void main() {
       expect(find.text('Adyar'), findsOneWidget);
       expect(find.text('Private Name'), findsNothing);
       expect(find.text('Private address'), findsNothing);
-      final pick = find.ancestor(of: find.text('Pick Order'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
+      final pick = find.ancestor(
+        of: find.text('Pick Order'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
       await tester.ensureVisible(pick);
       await tester.tap(pick);
       expect(picked, '1');
 
       await render([first, second], pending: '1');
-      final pending = find.ancestor(of: find.text('Picking order...'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
+      final pending = find.ancestor(
+        of: find.text('Picking order...'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
       expect(tester.widget<FilledButton>(pending).onPressed, isNull);
       await render([first, second]);
       expect(pick, findsOneWidget);
@@ -183,8 +190,31 @@ void main() {
   }
 
   testWidgets('existing API polling and acceptance flow', (tester) async {
+    const locationChannel = MethodChannel('flutter.baseflow.com/geolocator');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(locationChannel, (call) async {
+          if (call.method == 'isLocationServiceEnabled') return true;
+          if (call.method == 'checkPermission') return 2;
+          if (call.method == 'getCurrentPosition') {
+            return {
+              'latitude': 13.0,
+              'longitude': 80.0,
+              'accuracy': 10.0,
+              'timestamp': DateTime.now().millisecondsSinceEpoch,
+              'altitude': 0.0,
+              'altitude_accuracy': 0.0,
+              'heading': 0.0,
+              'heading_accuracy': 0.0,
+              'speed': 0.0,
+              'speed_accuracy': 0.0,
+            };
+          }
+          return null;
+        });
     final api = CaptainApi.instance;
     addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(locationChannel, null);
       api.token = null;
       api.currentOrderId = null;
     });
@@ -196,6 +226,19 @@ void main() {
     var pollCalls = 0;
     final client = MockClient((request) async {
       final path = request.url.path;
+      if (path == '/api/v1/captain/dispatch') {
+        return http.Response(
+          jsonEncode({
+            'online': online,
+            'radiusEnabled': true,
+            'radiusMeters': 5000,
+          }),
+          200,
+        );
+      }
+      if (path == '/api/v1/captain/location') {
+        return http.Response('{"ok":true}', 200);
+      }
       if (path == '/api/v1/dashboard') {
         return http.Response(jsonEncode({'online': online}), 200);
       }
@@ -238,9 +281,9 @@ void main() {
       ).pushNamed('/order_request');
       await tester.pumpAndSettle();
       expect(find.text('Available Package Orders (0)'), findsOneWidget);
-      final offlinePolls = pollCalls;
       await tester.pump(const Duration(seconds: 2));
-      expect(pollCalls, offlinePolls);
+      // The global offer host may poll offline, but no offers are shown.
+      expect(find.text('Available Package Orders (0)'), findsOneWidget);
       await tester.ensureVisible(find.text('Go Online'));
       await tester.pump();
       await tester.tap(find.text('Go Online'));
@@ -266,11 +309,17 @@ void main() {
       expect(find.text('1.3 km away'), findsOneWidget);
       expect(find.text('6.2 km'), findsOneWidget);
 
-      final pick = find.ancestor(of: find.text('Pick Order'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
+      final pick = find.ancestor(
+        of: find.text('Pick Order'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
       await tester.ensureVisible(pick);
       await tester.tap(pick);
       await tester.pump();
-      final pending = find.ancestor(of: find.text('Picking order...'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
+      final pending = find.ancestor(
+        of: find.text('Picking order...'),
+        matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+      );
       expect(tester.widget<FilledButton>(pending).onPressed, isNull);
       expect(acceptCalls, 1);
       conflicts.complete();

@@ -44,7 +44,7 @@ export function DispatchPage() {
           <span className="eyebrow">Operations</span>
           <h1>Dispatch centre</h1>
           <p className="muted">
-            Match ready orders with eligible demo captains.
+            Match ready orders with eligible demo riders.
           </p>
         </div>
       </header>
@@ -76,7 +76,7 @@ export function DispatchPage() {
             value: orders.filter((o) => o.status === "READY_FOR_PICKUP").length,
             icon: Truck,
           },
-          { label: "Eligible captains", value: captains.length, icon: Users },
+          { label: "Eligible riders", value: captains.length, icon: Users },
         ].map((s) => (
           <div className="card mini-stat" key={s.label}>
             <span className="row muted">
@@ -127,7 +127,7 @@ export function DispatchPage() {
                             ? "Assign shop"
                             : o.status === "READY_FOR_PICKUP" ||
                                 o.status === "CAPTAIN_ASSIGNED"
-                              ? "Assign captain"
+                              ? "Assign rider"
                               : "Advance order",
                       })
                     }
@@ -136,7 +136,7 @@ export function DispatchPage() {
                       ? "Assign shop"
                       : o.status === "READY_FOR_PICKUP" ||
                           o.status === "CAPTAIN_ASSIGNED"
-                        ? "Assign captain"
+                        ? "Assign rider"
                         : "Advance preparation"}
                   </button>
                 )}
@@ -151,7 +151,7 @@ export function DispatchPage() {
           )}
         </section>
         <aside className="card stack">
-          <h2>Available captains</h2>
+          <h2>Available riders</h2>
           <p className="muted">
             Online, approved and available for assignment.
           </p>
@@ -170,7 +170,7 @@ export function DispatchPage() {
             </div>
           ))}
           {!captains.length && (
-            <p className="empty-state">No eligible captains in this city.</p>
+            <p className="empty-state">No eligible riders in this city.</p>
           )}
         </aside>
       </div>

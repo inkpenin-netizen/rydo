@@ -27,7 +27,7 @@ test("PostgreSQL captain/admin share deliveries and serialize competing acceptan
     const session = await db.session.create({ data: { adminId: admin.id, refreshHash: randomUUID(), expiresAt: new Date(Date.now() + 3600000), userAgent: "test" } });
     const cookie = `pickus_access=${issueAccess(admin.id, session.id, secret)}`;
     const captains = await Promise.all([1, 2].map(async i => {
-      const c = await db.captainAccount.create({ data: { firebaseUid: `db-captain-${i}`, phone: `+91987654321${i}`, name: `Captain ${i}`, online: true, kyc: { status: "approved" }, vehicle: { plate: `TN01AB123${i}` } } });
+      const c = await db.captainAccount.create({ data: { firebaseUid: `db-captain-${i}`, phone: `+91987654321${i}`, name: `Captain ${i}`, online: true, latitude: 13, longitude: 80, locationAccuracy: 10, locationUpdatedAt: new Date(), kyc: { status: "approved" }, vehicle: { plate: `TN01AB123${i}` } } });
       await db.mobileAccount.create({ data: { id: c.id, firebaseUid: c.firebaseUid, application: "CAPTAIN", externalId: c.id, availability: "ONLINE" } });
       return { ...c, token: jwt.sign({ v: 0 }, secret, { subject: c.id, issuer: "pickus-api", audience: "pickus-captain", expiresIn: "1h" }) };
     }));
@@ -37,7 +37,7 @@ test("PostgreSQL captain/admin share deliveries and serialize competing acceptan
     });
     const makeOrder = async () => {
       const quote = await db.deliveryQuote.create({ data: { environment: "live", pickup: {}, dropoff: {}, distanceMeters: 5000, durationSeconds: 600, pickupEtaMinutes: 5, farePaise: 10000, captainFeePaise: 7250, distanceSource: "road_route", pricingVersion: 1, expiresAt: new Date(Date.now() + 600000) } });
-      return db.deliveryOrder.create({ data: { environment: "live", quoteId: quote.id, externalOrderId: randomUUID(), requestHash: randomUUID(), pickup: { name: "Pharmacy", address: "Pickup" }, dropoff: { name: "Customer", area: "Adyar", address: "Private address" }, trackingToken: randomUUID(), assignmentDeadline: new Date(Date.now() + 300000) } });
+      return db.deliveryOrder.create({ data: { environment: "live", quoteId: quote.id, externalOrderId: randomUUID(), requestHash: randomUUID(), pickup: { name: "Pharmacy", address: "Pickup", latitude: 13, longitude: 80 }, dropoff: { name: "Customer", area: "Adyar", address: "Private address" }, trackingToken: randomUUID(), assignmentDeadline: new Date(Date.now() + 300000) } });
     };
     const order = await makeOrder();
     const offers = await (await call("/v1/orders?status=requested")).json();

@@ -34,7 +34,7 @@ class _OrderOfferHostState extends State<OrderOfferHost>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
-    if (foreground) unawaited(poll());
+    if (foreground) unawaited(poll(refreshLocation: true));
   }
 
   @override
@@ -44,7 +44,7 @@ class _OrderOfferHostState extends State<OrderOfferHost>
     super.dispose();
   }
 
-  Future<void> poll() async {
+  Future<void> poll({bool refreshLocation = false}) async {
     if (!mounted || polling || accepting || !foreground) return;
     if (!api.enabled || api.token == null) {
       if (offer != null) setState(() => offer = null);
@@ -53,6 +53,7 @@ class _OrderOfferHostState extends State<OrderOfferHost>
     polling = true;
     final session = api.token;
     try {
+      await api.syncDispatchLocation(force: refreshLocation);
       final orders = await api.loadAvailableOrders();
       if (!mounted || accepting || session != api.token) return;
       final valid = orders.where(

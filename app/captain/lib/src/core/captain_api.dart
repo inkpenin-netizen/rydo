@@ -1,6 +1,11 @@
 import 'order_alert.dart';
 import 'dart:convert';
 import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'captain_location.dart';
+import 'session_storage_init.dart'
+    if (dart.library.js_interop) 'session_storage_init_web.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -18,15 +23,138 @@ class CaptainApiException implements Exception {
 }
 
 class CaptainApi {
-  CaptainApi._();
+  CaptainApi._() {
+    initializeSessionStorage();
+  }
 
   static final instance = CaptainApi._();
+  static const _sessionStorage = FlutterSecureStorage();
+  static const _sessionKey = 'rider_session_token';
   static const baseUrl = String.fromEnvironment(
     'CAPTAIN_API_URL',
     defaultValue: 'https://rydo-k9sq.onrender.com',
   );
 
   String? token;
+
+  Future<void> saveSession(String? value) async {
+    if (value == null || value.isEmpty) {
+      await clearSession();
+      return;
+    }
+    await _sessionStorage.write(key: _sessionKey, value: value);
+    token = value;
+  }
+
+  Future<void> clearSession() async {
+    token = null;
+    currentOrderId = null;
+    try {
+      await _sessionStorage.delete(key: _sessionKey);
+    } catch (_) {
+      // The in-memory session must still be cleared if storage is unavailable.
+    }
+  }
+
+  Future<bool> restoreSession() async {
+    try {
+      final saved = await _sessionStorage.read(key: _sessionKey);
+      if (saved == null || saved.isEmpty) return false;
+      token = saved;
+      await profile();
+      return token != null;
+    } on CaptainApiException catch (error) {
+      if (error.statusCode == 401) return false;
+      return token != null;
+    } catch (_) {
+      return token != null;
+    }
+  }
+  final locationStatus = ValueNotifier<String?>(null);
+  final availabilityChanges = ValueNotifier<bool?>(null);
+  DateTime? _lastLocationAttempt;
+  String? _locationSession;
+  Future<void>? _locationSync;
+
+  Future<void> pauseForLocation() async {
+    if (token == null || !enabled) return;
+    availabilityChanges.value = false;
+    locationStatus.value =
+        'Location is required. Restore access and go online again.';
+    await request('PATCH', '/captain/availability', {'online': false});
+    await request('DELETE', '/captain/location');
+  }
+
+  Future<void> requireLocationAccess({bool requestPermission = false}) async {
+    if (await checkCaptainLocationAccess(
+          requestPermission: requestPermission,
+        ) !=
+        CaptainLocationAccess.allowed) {
+      throw const CaptainApiException(
+        'Turn on location and allow access in Settings to continue.',
+      );
+    }
+  }
+
+  Future<void> syncDispatchLocation({
+    bool force = false,
+    bool goingOnline = false,
+  }) async {
+    if (token == null || !enabled) return;
+    if (_locationSession != token) {
+      _locationSession = token;
+      _lastLocationAttempt = null;
+      locationStatus.value = null;
+    }
+    if (_locationSync != null) await _locationSync;
+    if (!force &&
+        _lastLocationAttempt != null &&
+        DateTime.now().difference(_lastLocationAttempt!).inSeconds < 30) {
+      return;
+    }
+    final session = token;
+    _lastLocationAttempt = DateTime.now();
+    final work = () async {
+      final config = await request('GET', '/captain/dispatch') as Map;
+      if (session != token) return;
+      if (!goingOnline && config['online'] != true) {
+        locationStatus.value = null;
+        return;
+      }
+      try {
+        final position = await readCaptainPosition(
+          requestPermission: goingOnline,
+        );
+        if (session != token) return;
+        await request('PUT', '/captain/location', {
+          'latitude': position.latitude,
+          'longitude': position.longitude,
+          'accuracy': position.accuracy,
+          'capturedAt': position.timestamp.toUtc().toIso8601String(),
+        });
+        locationStatus.value = config['radiusEnabled'] == true
+            ? 'Nearby orders: within ${(config['radiusMeters'] as num) / 1000} km of pickup.'
+            : 'Location active. Pickup distance filter is off.';
+      } catch (_) {
+        if (session != token) return;
+        locationStatus.value =
+            'Nearby orders paused. Enable precise GPS and refresh your location.';
+        await request('DELETE', '/captain/location');
+        if (goingOnline) {
+          throw const CaptainApiException(
+            'Enable precise GPS and allow location access to go online.',
+          );
+        }
+      }
+    }();
+    _locationSync = work;
+    try {
+      await work;
+    } finally {
+      _locationSync = null;
+    }
+  }
+
   String? _offerSession;
   final _rejectedOrders = <String>{};
   void rejectOrder(String id) {
@@ -58,8 +186,7 @@ class CaptainApi {
       final decoded = jsonDecode(await result.stream.bytesToString());
       if (result.statusCode >= 400) {
         if (result.statusCode == 401) {
-          token = null;
-          currentOrderId = null;
+          await clearSession();
         }
         throw CaptainApiException(
           decoded is Map
@@ -119,7 +246,7 @@ class CaptainApi {
 
   Future<void> register(Map<String, dynamic> details) async {
     final result = await request('POST', '/auth/register', details);
-    token = result?['token'] as String?;
+    await saveSession(result?['token'] as String?);
     currentOrderId = null;
   }
 
@@ -128,7 +255,7 @@ class CaptainApi {
       'identifier': identifier,
       'password': password,
     });
-    token = result?['token'] as String?;
+    await saveSession(result?['token'] as String?);
     currentOrderId = null;
   }
 
@@ -139,8 +266,13 @@ class CaptainApi {
     });
   }
 
-  Future<void> setAvailability(bool online) async =>
-      request('PATCH', '/captain/availability', {'online': online});
+  Future<void> setAvailability(bool online) async {
+    if (online) await requireLocationAccess(requestPermission: true);
+    if (online) await syncDispatchLocation(force: true, goingOnline: true);
+    await request('PATCH', '/captain/availability', {'online': online});
+    availabilityChanges.value = online;
+    if (!online) locationStatus.value = null;
+  }
 
   Future<Map<String, dynamic>?> dashboard() async =>
       (await request('GET', '/dashboard')) as Map<String, dynamic>?;
@@ -198,8 +330,7 @@ class CaptainApi {
 
   Future<void> deleteAccount() async {
     await request('DELETE', '/captain/me');
-    token = null;
-    currentOrderId = null;
+    await clearSession();
   }
 
   Future<Map<String, dynamic>?> settings() async =>
@@ -234,6 +365,10 @@ class CaptainApi {
       (await request('GET', '/orders')) as List<dynamic>? ?? [];
 
   Future<List<Map<String, dynamic>>> loadAvailableOrders() async {
+    if (token != null &&
+        await checkCaptainLocationAccess() != CaptainLocationAccess.allowed) {
+      return [];
+    }
     if (_offerSession != token) {
       _offerSession = token;
       _rejectedOrders.clear();
@@ -250,6 +385,8 @@ class CaptainApi {
       (await loadAvailableOrders()).firstOrNull;
 
   Future<void> acceptOrder(String orderId) async {
+    await requireLocationAccess();
+    await syncDispatchLocation(force: true);
     await request('POST', '/orders/$orderId/actions/accepted', {});
     currentOrderId = orderId;
     playOrderDecision(true);

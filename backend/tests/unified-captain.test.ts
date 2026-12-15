@@ -65,7 +65,7 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       durationSeconds: 600,
       distanceSource: "road_route",
     },
-    pickup: { name: "Pharmacy", address: "Pickup street" },
+    pickup: { name: "Pharmacy", address: "Pickup street", latitude: 13, longitude: 80 },
     dropoff: {
       name: "Customer",
       area: "Adyar",
@@ -101,7 +101,15 @@ test("one backend shares KYC, orders, support and earnings between captain and a
             : value;
     return row;
   };
+  const dispatch = new Map<string, any>();
   const db: any = {
+    deliveryDispatchSettings: {
+      findUnique: async ({ where }: any) => dispatch.get(where.environment) ?? null,
+      upsert: async ({ where, create, update }: any) => {
+        const value = dispatch.has(where.environment) ? { ...dispatch.get(where.environment), ...update } : create;
+        dispatch.set(where.environment, value); return value;
+      },
+    },
     captainAccount: {
       findUnique: async ({ where }: any) =>
         matches(captain, where) ? captain : null,
@@ -109,6 +117,10 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       findMany: async () => [captain],
       count: async () => 1,
       update: async ({ data }: any) => apply(captain, data),
+      updateMany: async ({ data }: any) => {
+        if (!captain.locationUpdatedAt || captain.locationUpdatedAt < data.locationUpdatedAt) apply(captain, data);
+        return { count: 1 };
+      },
     },
     mobileAccount: {
       findUnique: async () => mobile,
@@ -322,6 +334,13 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       ).status,
       200,
     );
+    assert.equal((await (await call("/v1/captain/me")).json()).kyc.status, "submitted");
+    assert.equal((await call("/v1/dashboard")).status, 403);
+    assert.equal((await call("/v1/orders?status=requested")).status, 403);
+    assert.equal(
+      (await call("/v1/captain/availability", "PATCH", { online: true })).status,
+      403,
+    );
     assert.equal(
       (
         await call(
@@ -351,6 +370,25 @@ test("one backend shares KYC, orders, support and earnings between captain and a
         .status,
       200,
     );
+    const config = await (await call('/v1/captain/dispatch')).json();
+    assert.equal(config.radiusMeters, 5000);
+    assert.equal(config.radiusEnabled, true);
+    assert.deepEqual(await (await call('/v1/orders?status=requested')).json(), []);
+    assert.equal((await call(`/v1/orders/${order.id}`)).status, 404);
+    assert.equal((await call(`/v1/orders/${order.id}/actions/accepted`, 'POST', {})).status, 409);
+    const upload = (latitude: number, capturedAt = new Date().toISOString()) => call('/v1/captain/location', 'PUT', { latitude, longitude: 80, accuracy: 10, capturedAt });
+    assert.equal((await upload(13, new Date(0).toISOString())).status, 400);
+    assert.equal((await upload(91)).status, 400);
+    assert.equal((await upload(14)).status, 200);
+    assert.deepEqual(await (await call('/v1/orders?status=requested')).json(), []);
+    admin.superAdmin = false;
+    assert.equal((await call('/admin/delivery/dispatch/live', 'PUT', { radiusEnabled: false, radiusMeters: 5000 }, true)).status, 403);
+    admin.superAdmin = true;
+    assert.equal((await call('/admin/delivery/dispatch/live', 'PUT', { radiusEnabled: true, radiusMeters: 0 }, true)).status, 400);
+    assert.equal((await call('/admin/delivery/dispatch/live', 'PUT', { radiusEnabled: false, radiusMeters: 5000 }, true)).status, 200);
+    assert.equal((await (await call('/v1/orders?status=requested')).json()).length, 1);
+    assert.equal((await call('/admin/delivery/dispatch/live', 'PUT', { radiusEnabled: true, radiusMeters: 5000 }, true)).status, 200);
+    assert.equal((await upload(13)).status, 200);
     const available = await (await call("/v1/orders?status=requested")).json();
     assert.equal(available[0].customer.address, undefined);
     assert.equal(
@@ -463,7 +501,8 @@ test("one backend shares KYC, orders, support and earnings between captain and a
     );
     assert.equal((await call("/v1/auth/logout", "POST", {})).status, 200);
     assert.equal((await call("/v1/captain/me")).status, 401);
-    assert.equal(audit.length, 2);
+    assert.equal(audit.filter(entry => entry.action === 'delivery.dispatch_updated').length, 2);
+    assert.equal(audit.length, 4);
   } finally {
     if (oldBase === undefined) delete process.env.DELIVERY_PUBLIC_URL;
     else process.env.DELIVERY_PUBLIC_URL = oldBase;

@@ -65,7 +65,7 @@ export const modules: Module[] = [
       },
       {
         key: "showEarnings",
-        label: "Show captain earnings card",
+        label: "Show rider earnings card",
         type: "checkbox",
       },
     ],
@@ -120,10 +120,10 @@ export const modules: Module[] = [
   ),
   define(
     "captains",
-    "Captains",
-    "Captain",
+    "Riders",
+    "Rider",
     "Operations",
-    "Review captain profiles, eligibility, availability and performance.",
+    "Review rider profiles, eligibility, availability and performance.",
     [
       "name",
       "city",
@@ -156,7 +156,7 @@ export const modules: Module[] = [
     [
       text("name", "Applicant", true),
       city,
-      text("captainId", "Captain ID", true),
+      text("captainId", "Rider ID", true),
       note,
     ],
     [
@@ -282,7 +282,7 @@ export const modules: Module[] = [
     ],
     [
       "Assign shop",
-      "Assign captain",
+      "Assign rider",
       "Advance order",
       "Cancel order",
       "Report failed delivery",
@@ -372,14 +372,14 @@ export const modules: Module[] = [
   ),
   define(
     "earnings",
-    "Captain earnings",
+    "Rider earnings",
     "Earning adjustment",
     "Finance",
     "Inspect delivery credits and documented adjustments in minor currency units.",
     ["name", "captain", "city", "type", "amount", "status", "createdAt"],
     [
       text("name", "Adjustment reference", true),
-      text("captainId", "Captain ID", true),
+      text("captainId", "Rider ID", true),
       city,
       select("type", "Adjustment type", ["BONUS", "DEDUCTION", "INCENTIVE"]),
       amount,
@@ -426,7 +426,7 @@ export const modules: Module[] = [
     ["name", "captain", "city", "amount", "status", "reference"],
     [
       text("name", "Settlement name", true),
-      text("captainId", "Captain ID", true),
+      text("captainId", "Rider ID", true),
       city,
       amount,
       text("reference", "Reconciliation reference", true),
@@ -493,8 +493,8 @@ export const modules: Module[] = [
         required: true,
       },
       select("audience", "Audience", [
-        "All captains",
-        "Online captains",
+        "All riders",
+        "Online riders",
         "Pending KYC",
         "All medical shops",
       ]),
@@ -528,7 +528,7 @@ export const modules: Module[] = [
     ["name", "captain", "city", "category", "priority", "status", "assignee"],
     [
       text("name", "Subject", true),
-      text("captainId", "Captain ID"),
+      text("captainId", "Rider ID"),
       city,
       select("category", "Category", [
         "ACCOUNT",
@@ -566,7 +566,7 @@ export const modules: Module[] = [
     ["name", "captain", "city", "priority", "status", "createdAt"],
     [
       text("name", "Incident title", true),
-      text("captainId", "Captain ID", true),
+      text("captainId", "Rider ID", true),
       city,
       select("priority", "Priority", ["HIGH", "CRITICAL"]),
       text("location", "Incident location", true),
@@ -577,7 +577,7 @@ export const modules: Module[] = [
   ),
   define(
     "app-config",
-    "Captain app configuration",
+    "Rider app configuration",
     "Configuration",
     "Administration",
     "Publish and roll back sandbox application settings.",

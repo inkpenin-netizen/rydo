@@ -97,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
             text: context.tr('Welcome Back, '),
             children: [
               TextSpan(
-                text: context.tr('Captain!'),
+                text: context.tr('Rider!'),
                 style: const TextStyle(color: AppPalette.navy),
               ),
             ],
