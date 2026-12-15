@@ -2,6 +2,20 @@
 
 Uses the same backend as the Captain app. Set NEXT_PUBLIC_API_URL to
 https://rydo-k9sq.onrender.com (or http://localhost:4100 for local development).
+
+Set `API_PROXY_TARGET=https://rydo-k9sq.onrender.com` too; this controls the
+same-origin `/api` proxy used by browser requests. Restart Next after changing
+either value. `API_PROXY_TARGET` takes precedence over `NEXT_PUBLIC_API_URL`.
+
+Create phone-visible bookings in **App deliveries > Create mobile app order**.
+Get a quote, then confirm the prepaid order. This requires `delivery.manage`
+and uses the backend's `CAPTAIN_DELIVERY_ENVIRONMENT`, matching the rider API.
+Manually created sandbox Orders publish to test deliveries. To receive those
+samples on a phone, Render must have `CAPTAIN_DELIVERY_ENVIRONMENT=test` and
+`DEMO_MODE=true`. Choose Erode for pickup coordinates in Erode. Seeded history
+stays separate. Use `live` for actual live deliveries. The rider must be
+approved, online, have current accurate GPS, have no active delivery, and be
+within the configured pickup radius. New orders expire at the displayed time.
 App captains, App deliveries and App support show actual PostgreSQL records;
 Demo workspace pages remain separate synthetic data. Apply backend migrations
 and grant captains/support permissions to non-Super Admin roles as required.

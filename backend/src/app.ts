@@ -292,7 +292,7 @@ export function createApp(db: PrismaClient, config: Config) {
         return next(new HttpError(403, "Access denied"));
       next();
     };
-  app.use("/api/admin/delivery", deliveryAdminRoutes(db, requirePermission));
+  app.use("/api/admin/delivery", deliveryAdminRoutes(db, requirePermission, config.CAPTAIN_DELIVERY_ENVIRONMENT ?? "live"));
   app.use("/api/admin", captainAdminRoutes(db, requirePermission));
   app.use("/api/admin/splash", splashRoutes(db, requirePermission));
   app.use("/api/admin", mediaRoutes(db, requirePermission));

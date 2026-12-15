@@ -4,6 +4,30 @@ Flutter app using one API for registration, deliveries and admin-managed content
 Default backend: https://rydo-k9sq.onrender.com. Run only the service in backend;
 the former standalone server code has been removed.
 
+## Connect a physical phone to Render
+
+Build the installed app against the hosted backend:
+
+    flutter build apk --release --dart-define=CAPTAIN_API_URL=https://rydo-k9sq.onrender.com
+
+Install `build/app/outputs/flutter-apk/app-release.apk` on the phone. An older
+APK built with a localhost or LAN override must be replaced. Sign in, obtain
+admin KYC approval, enable foreground GPS, and go online.
+
+In admin, use **App deliveries > Create mobile app order**, enter pickup and
+delivery contacts and coordinates, get a quote, then create the prepaid order.
+Use pickup coordinates within the configured rider radius (default 5 km).
+The order must be accepted before its assignment deadline, normally 5 minutes.
+Manually created demo Orders publish to test deliveries. To use these samples
+on a phone, set `CAPTAIN_DELIVERY_ENVIRONMENT=test` and `DEMO_MODE=true` in the
+Render environment and restart the backend. Choose Erode for an Erode pickup;
+the sample pickup is at 11.3410, 77.7172. Seeded demo history stays separate.
+Keep the rider environment `live` for actual live deliveries.
+Admin bookings automatically use `CAPTAIN_DELIVERY_ENVIRONMENT` on the backend,
+the same environment as `/api/v1/orders`. Delivery pricing must be enabled;
+live bookings also require HTTPS road routing and the live partner settings.
+The admin order endpoints must be deployed to Render before using the form.
+
 ## Local development
 
 Start PostgreSQL and run npm run db:generate, npm run db:migrate, then npm run dev

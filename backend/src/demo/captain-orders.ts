@@ -11,6 +11,7 @@ export async function publishTestOrder(tx: Prisma.TransactionClient, row: DemoRe
   });
   if (existing) return;
   const centers: Record<string, [number, number]> = {
+    Erode: [11.3410, 77.7172],
     Chennai: [13.0827, 80.2707], Coimbatore: [11.0168, 76.9558], Madurai: [9.9252, 78.1198],
   };
   const [latitude, longitude] = centers[row.city] ?? centers.Chennai;

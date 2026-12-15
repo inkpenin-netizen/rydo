@@ -254,7 +254,7 @@ export function ModulePage({ moduleKey }: { moduleKey: string }) {
             City
             <select value={city} onChange={(event) => updateCity(event.target.value)}>
               <option value="">All cities</option>
-              {["Chennai", "Coimbatore", "Madurai"].map((value) => <option key={value}>{value}</option>)}
+              {["Chennai", "Coimbatore", "Madurai", "Erode"].map((value) => <option key={value}>{value}</option>)}
             </select>
           </label>
           <label>
