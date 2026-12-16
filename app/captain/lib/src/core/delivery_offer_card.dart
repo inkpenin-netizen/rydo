@@ -1,12 +1,12 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 /// The offer presentation is separate from polling and order mutations.
 class DeliveryOfferCard extends StatefulWidget {
   const DeliveryOfferCard({super.key, required this.order, required this.onAccept,
-    required this.onReject, this.accepting = false, this.error});
+    required this.onMinimize, this.accepting = false, this.error});
   final Map<String, dynamic> order;
-  final VoidCallback onAccept, onReject;
+  final VoidCallback onAccept, onMinimize;
   final bool accepting;
   final String? error;
   @override
@@ -15,7 +15,7 @@ class DeliveryOfferCard extends StatefulWidget {
 
 class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
   Timer? _ticker;
-  double _slide = 0, _cancelDrag = 0;
+  double _slide = 0, _minimizeDrag = 0;
   static const ink = Color(0xFF080E29);
   @override
   void initState() {
@@ -144,14 +144,14 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
           if (widget.error != null) Padding(padding: const EdgeInsets.only(top: 12),
             child: Text(widget.error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.red, fontSize: 13))),
           GestureDetector(
-            onHorizontalDragStart: (_) => _cancelDrag = 0,
-            onHorizontalDragUpdate: (d) => _cancelDrag += d.delta.dx,
-            onHorizontalDragEnd: (_) { if (_cancelDrag < -45 && !widget.accepting) widget.onReject(); },
-            child: TextButton(onPressed: widget.accepting ? null : widget.onReject,
+            onHorizontalDragStart: (_) => _minimizeDrag = 0,
+            onHorizontalDragUpdate: (d) => _minimizeDrag += d.delta.dx,
+            onHorizontalDragEnd: (_) { if (_minimizeDrag < -45 && !widget.accepting) widget.onMinimize(); },
+            child: TextButton(onPressed: widget.accepting ? null : widget.onMinimize,
               child: const FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.keyboard_double_arrow_left, size: 21, color: Color(0xFF525D76)),
                 SizedBox(width: 4), Text('Swipe Left to ', style: TextStyle(color: Color(0xFF525D76), fontSize: 12)),
-                Text('Cancel', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700, fontSize: 12)),
+                Text('Minimize', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700, fontSize: 12)),
               ])))),
         ]),
       ),

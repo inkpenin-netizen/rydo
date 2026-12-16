@@ -328,6 +328,9 @@ void main() {
       expect(find.text('CityCare Pharmacy'), findsNothing);
       expect(find.text('Available Package Orders (1)'), findsOneWidget);
 
+      // Let the conflict snackbar close before tapping the next order beneath it.
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('FreshMart'));
       await tester.tap(find.text('FreshMart'));
       await tester.pumpAndSettle();

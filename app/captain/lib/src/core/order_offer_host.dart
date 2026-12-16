@@ -26,6 +26,8 @@ class _OrderOfferHostState extends State<OrderOfferHost>
   bool polling = false, accepting = false, foreground = true;
   String? error;
   DateTime? lastSound;
+  String? offerSession;
+  final minimizedOrders = <String>{};
   @override
   void initState() {
     super.initState();
@@ -48,6 +50,10 @@ class _OrderOfferHostState extends State<OrderOfferHost>
 
   Future<void> poll({bool refreshLocation = false}) async {
     if (!mounted || polling || accepting || !foreground) return;
+    if (offerSession != api.token) {
+      offerSession = api.token;
+      minimizedOrders.clear();
+    }
     if (!api.enabled || api.token == null) {
       if (offer != null) setState(() => offer = null);
       return;
@@ -63,7 +69,8 @@ class _OrderOfferHostState extends State<OrderOfferHost>
             DateTime.tryParse('${o['expiresAt']}')?.isAfter(DateTime.now()) ==
             true,
       );
-      final next = valid.firstOrNull;
+      // Minimizing silences only this popup, not the shared available orders.
+      final next = valid.where((o) => !minimizedOrders.contains(o['id'])).firstOrNull;
       setState(() {
         if (offer?['id'] != next?['id']) {
           error = null;
@@ -131,9 +138,9 @@ class _OrderOfferHostState extends State<OrderOfferHost>
                 key: ValueKey(offer!['id']),
                 order: offer!, accepting: accepting, error: error,
                 onAccept: accept,
-                onReject: () {
+                onMinimize: () {
                   if (accepting) return;
-                  api.rejectOrder(offer!['id'] as String);
+                  minimizedOrders.add(offer!['id'] as String);
                   setState(() => offer = null);
                 },
               ),

@@ -1,4 +1,4 @@
-﻿import 'package:captain/src/core/delivery_offer_card.dart';
+import 'package:captain/src/core/delivery_offer_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,14 +9,14 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     var accepted = 0;
-    var rejected = 0;
+    var minimized = 0;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: Align(
       alignment: Alignment.bottomCenter,
       child: DeliveryOfferCard(
         order: {'id': 'offer-1', 'fee': 65.99, 'deliveryRouteKm': 2.4,
           'expiresAt': DateTime.now().add(const Duration(minutes: 1)).toIso8601String(),
           'store': {'name': 'Test pickup'}, 'customer': {'area': 'Erode'}},
-        onAccept: () => accepted++, onReject: () => rejected++,
+        onAccept: () => accepted++, onMinimize: () => minimized++,
       ),
     ))));
     expect(tester.takeException(), isNull);
@@ -28,8 +28,8 @@ void main() {
     await tester.drag(slider, const Offset(260, 0));
     await tester.pump();
     expect(accepted, 1);
-    await tester.tap(find.text('Cancel'));
-    expect(rejected, 1);
+    await tester.tap(find.text('Minimize'));
+    expect(minimized, 1);
     await tester.pumpWidget(const SizedBox());
   });
 }
