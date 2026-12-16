@@ -9,12 +9,16 @@ export function straightDistance(a: Point, b: Point) {
   return 6371000 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(Math.max(0, 1 - x)));
 }
 export async function priceRoute(environment: Environment, pickup: Point, dropoff: Point, pricing: DeliveryPricing) {
+  if (!pricing.enabled || !pricing.taxIncluded) throw new HttpError(503, 'Enable tax-inclusive delivery pricing in the admin panel');
   const center = { latitude: numeric('DELIVERY_CENTER_LAT', 11.3410), longitude: numeric('DELIVERY_CENTER_LNG', 77.7172) };
   const radius = numeric('DELIVERY_RADIUS_KM', 25) * 1000;
   if ([pickup, dropoff].some(p => straightDistance(center, p) > radius)) throw new HttpError(422, 'Pickup and dropoff must be inside the supported Erode delivery area');
   let distanceMeters: number, durationSeconds: number, distanceSource: string;
   const routing = process.env.DELIVERY_OSRM_URL;
-  if (routing) {
+  if (environment === 'test') {
+    distanceMeters = Math.max(100, Math.ceil(straightDistance(pickup, dropoff) * 1.3));
+    durationSeconds = Math.ceil(distanceMeters / (20000 / 3600)); distanceSource = 'sandbox_estimate';
+  } else if (routing) {
     const base = new URL(routing);
     if (base.protocol !== 'https:' || base.username || base.password) throw new HttpError(503, 'Configure an HTTPS routing service');
     const coordinates = `${pickup.longitude},${pickup.latitude};${dropoff.longitude},${dropoff.latitude}`;
@@ -27,11 +31,7 @@ export async function priceRoute(environment: Environment, pickup: Point, dropof
       if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance < 0 || route.duration < 0) throw new Error('Invalid route');
       distanceMeters = Math.ceil(route.distance); durationSeconds = Math.ceil(route.duration); distanceSource = 'road_route';
     } catch { throw new HttpError(503, 'Routing service unavailable; retry the quote'); }
-  } else if (environment === 'test') {
-    distanceMeters = Math.max(100, Math.ceil(straightDistance(pickup, dropoff) * 1.3));
-    durationSeconds = Math.ceil(distanceMeters / (20000 / 3600)); distanceSource = 'sandbox_estimate';
   } else throw new HttpError(503, 'Configure road routing before live quotes');
-  if (!pricing.enabled || !pricing.taxIncluded) throw new HttpError(503, 'Enable tax-inclusive delivery pricing in the admin panel');
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   const night = hour >= 22 || hour < 6;
   const farePaise = Math.max(pricing.minimumFeePaise,

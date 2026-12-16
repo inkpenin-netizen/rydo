@@ -42,8 +42,16 @@ export function PricingForm({ environment, pricing, canManage }: { environment: 
     minimumFeePaise: 5000, commissionPercent: 20, nightChargePaise: 0, incentivePaise: 0, taxIncluded: true });
   const update = (patch: Partial<Draft>) => { setDraft({ ...values, ...patch }); setSaved(false); };
   const save = useMutation({
-    mutationFn: () => api(`/admin/delivery/pricing/${environment}`, { method: "PUT", body: JSON.stringify(values) }),
-    onSuccess: async () => { await client.invalidateQueries({ queryKey: ["app-deliveries"] }); setDraft(null); setSaved(true); },
+    mutationFn: () => api<DeliveryPricing>(`/admin/delivery/pricing/${environment}`, { method: "PUT", body: JSON.stringify(values) }),
+    onSuccess: pricing => {
+      client.setQueryData<{ pricing: DeliveryPricing[] }>(["app-deliveries"], current => current && ({
+        ...current,
+        pricing: [...current.pricing.filter(item => item.environment !== environment), pricing],
+      }));
+      setDraft(null);
+      setSaved(true);
+      void client.invalidateQueries({ queryKey: ["app-deliveries"] });
+    },
   });
   return <form className="card stack" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
     <h3>{environment === "test" ? "Test" : "Live"} delivery pricing</h3>

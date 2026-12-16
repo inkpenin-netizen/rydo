@@ -33,7 +33,7 @@ test('admin booking is offered in the mobile environment and retries do not dupl
   db.$transaction = (callback: any) => callback(db);
   const previous = { base: process.env.DELIVERY_PUBLIC_URL, routing: process.env.DELIVERY_OSRM_URL };
   process.env.DELIVERY_PUBLIC_URL = 'https://api.example';
-  delete process.env.DELIVERY_OSRM_URL;
+  process.env.DELIVERY_OSRM_URL = 'https://routing.example.invalid';
   let allowed = false;
   const app = express(); app.use(express.json());
   app.use('/admin/delivery', deliveryAdminRoutes(db, () => (_req, res, next) => {
@@ -59,6 +59,7 @@ test('admin booking is offered in the mobile environment and retries do not dupl
     const quoteResponse = await post('quote', { pickup: point(pickup), dropoff: point(dropoff) });
     assert.equal(quoteResponse.status, 201);
     const quote = await quoteResponse.json() as any;
+    assert.equal(quotes[0].distanceSource, 'sandbox_estimate');
     assert.equal(quotes[0].incentivePaise, 1500);
     assert.equal(quotes[0].captainFeePaise, quotes[0].farePaise - Math.round(quotes[0].farePaise * 0.2) + 1500);
     const body = { quoteId: quote.quoteId, externalOrderId: 'mobile-check-001', pickup, dropoff, paymentMode: 'PREPAID' };
