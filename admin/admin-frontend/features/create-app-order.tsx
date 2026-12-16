@@ -7,7 +7,7 @@ type Address = { name: string; phone: string; address: string; area: string; plu
 type Quote = { quoteId: string; environment: string; fare: { amountPaise: number }; riderEarningsPaise: number; incentivePaise: number; expiresAt: string };
 const emptyAddress: Address = { name: "", phone: "", address: "", area: "Erode", plusCode: "", latitude: "", longitude: "" };
 
-export function CreateAppOrder() {
+export function CreateAppOrder({ environment, pricingReady, onConfigurePricing }: { environment?: "test" | "live"; pricingReady: boolean; onConfigurePricing: () => void }) {
   const client = useQueryClient();
   const [pickup, setPickup] = useState<Address>({ ...emptyAddress });
   const [dropoff, setDropoff] = useState<Address>({ ...emptyAddress });
@@ -36,8 +36,9 @@ export function CreateAppOrder() {
   }
   return <form className="card stack order-create" onSubmit={event => { event.preventDefault(); void submit(); }}>
     <h2>Create mobile app order</h2>
-    <p>Uses the rider app delivery environment. Enter real pickup and delivery coordinates near your phone. This creates a prepaid delivery; use a unique reference for each order.</p>
-    <fieldset disabled={busy} className="stack">
+    <p>Uses the rider app delivery environment{environment ? ` (${environment})` : ""}. Enter real pickup and delivery coordinates near your phone. This creates a prepaid delivery; use a unique reference for each order.</p>
+    {!pricingReady && environment && <p className="notice" role="status">{environment === "live" ? "Live" : "Test"} delivery pricing must be saved and enabled before requesting a quote. <button type="button" onClick={onConfigurePricing}>Configure {environment} pricing</button></p>}
+    <fieldset disabled={busy || !pricingReady} className="stack">
       <label>Order reference<input required maxLength={100} value={reference} onChange={event => { setReference(event.target.value); setQuote(null); }} placeholder="mobile-check-001" /></label>
       {([{ title: "Pickup", value: pickup, update: setPickup }, { title: "Delivery", value: dropoff, update: setDropoff }]).map(({ title, value, update }) =>
         <fieldset key={title} className="address-fields"><legend>{title}</legend>

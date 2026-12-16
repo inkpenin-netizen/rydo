@@ -69,8 +69,14 @@ class _CurrentLocationCardState extends State<CurrentLocationCard> {
         );
         _address = result?['address'] as String?;
         if (_address == null) _message += '\nNo street address found.';
+      } on CaptainApiException catch (error) {
+        _message += error.isNetwork
+            ? '\nCould not load the address. Check your internet connection and refresh.'
+            : '\n${error.message}';
+        _message += '\nGPS location is still active.';
       } catch (_) {
-        _message += '\nAddress unavailable. GPS location is still available.';
+        _message +=
+            '\nCould not load the address. Tap refresh to try again. GPS location is still active.';
       }
     } catch (_) {
       _message = 'Could not get your location. Check GPS and try again.';

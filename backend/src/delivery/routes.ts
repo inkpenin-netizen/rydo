@@ -89,7 +89,7 @@ export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) =>
     ]);
     const readiness = ['test', 'live'].map(env => { let webhookReady = false; try { partnerConfig(env as Environment); webhookReady = true; } catch {} return { environment: env, webhookReady }; });
     const dispatch = await Promise.all(['test', 'live'].map(env => dispatchSettings(db, env)));
-    res.json({ pricing, orders, pendingWebhooks: pending, retryingWebhooks: failed, readiness, dispatch });
+    res.json({ orderEnvironment: environment, pricing, orders, pendingWebhooks: pending, retryingWebhooks: failed, readiness, dispatch });
   });
   r.put('/dispatch/:environment', permission('delivery.manage'), async (req, res) => {
     const environment = z.enum(['test', 'live']).parse(req.params.environment);

@@ -17,9 +17,16 @@ export async function reverseGeocode(input: unknown, key = process.env.GOOGLE_MA
     if (!response.ok) throw new Error();
     const body = await response.json() as { status: string; results?: { formatted_address: string }[] };
     if (body.status === "ZERO_RESULTS") return { ...point, address: null };
+    if (body.status === "REQUEST_DENIED") {
+      throw new HttpError(503, "Address lookup is not enabled on the server. Please contact support.");
+    }
+    if (body.status === "OVER_QUERY_LIMIT" || body.status === "OVER_DAILY_LIMIT") {
+      throw new HttpError(503, "Address lookup has reached its service limit. Please try again later.");
+    }
     if (body.status !== "OK" || !body.results?.[0]?.formatted_address) throw new Error();
     return { ...point, address: body.results[0].formatted_address };
-  } catch {
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
     // Never expose upstream URLs or errors containing credentials.
     throw new HttpError(503, "Address lookup is temporarily unavailable.");
   }

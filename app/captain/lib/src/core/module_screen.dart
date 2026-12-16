@@ -344,12 +344,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
       SnackBar(
         content: CaptainText(text),
         behavior: SnackBarBehavior.floating,
-        margin: EdgeInsets.fromLTRB(
-          16,
-          8,
-          16,
-          (widget.bottomClearance ?? 0) + 16,
-        ),
+        margin: EdgeInsets.fromLTRB(16, 8, 16, 16),
         duration: const Duration(seconds: 7),
       ),
     );
@@ -485,16 +480,37 @@ class _ModuleScreenState extends State<ModuleScreen> {
     }
   }
 
+  bool _refreshingHomeOrder = false;
+
   Future<void> refreshOrder() async {
     if (!mounted ||
         !api.enabled ||
         api.token == null ||
-        !online ||
+        (!online && activeOrder == null) ||
+        _refreshingHomeOrder ||
         acceptingOrder) {
       return;
     }
+    _refreshingHomeOrder = true;
     try {
-      final order = await api.loadAvailableOrder();
+      if (activeOrder != null) {
+        final current = await api.loadCurrentOrder();
+        if (!mounted) return;
+        setState(() {
+          activeOrder =
+              current != null &&
+                  ![
+                    'delivered',
+                    'failed',
+                    'cancelled',
+                  ].contains(current['status'])
+              ? current
+              : null;
+        });
+      }
+      final order = online && activeOrder == null
+          ? await api.loadAvailableOrder()
+          : null;
       if (!mounted) return;
       final id = order?['id'] as String?;
       if (id != null && id != alertedOrderId) {
@@ -507,6 +523,8 @@ class _ModuleScreenState extends State<ModuleScreen> {
       _syncAlert();
     } catch (error) {
       if (mounted) message(error.toString());
+    } finally {
+      _refreshingHomeOrder = false;
     }
   }
 

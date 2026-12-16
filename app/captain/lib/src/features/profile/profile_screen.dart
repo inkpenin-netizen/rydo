@@ -200,7 +200,7 @@ class ProfileScreenState extends State<ProfileScreen> {
         SnackBar(
           content: CaptainText(value),
           behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.fromLTRB(16, 0, 16, widget.bottomClearance + 12),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         ),
       );
   }
