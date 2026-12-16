@@ -11,7 +11,7 @@ test('admin booking is offered in the mobile environment and retries do not dupl
   const db: any = {
     deliveryPricing: { findUnique: async () => ({ enabled: true, taxIncluded: true,
       baseFeePaise: 5000, includedMeters: 2000, perKmPaise: 1000, minimumFeePaise: 5000,
-      commissionPercent: 20, nightChargePaise: 0, version: 1 }) },
+      commissionPercent: 20, nightChargePaise: 0, incentivePaise: 1500, version: 1 }) },
     deliveryQuote: {
       create: async ({ data }: any) => { const q = { ...data, id: randomUUID() }; quotes.push(q); return q; },
       findFirst: async ({ where }: any) => quotes.find(q => q.id === where.id && q.environment === where.environment),
@@ -59,6 +59,8 @@ test('admin booking is offered in the mobile environment and retries do not dupl
     const quoteResponse = await post('quote', { pickup: point(pickup), dropoff: point(dropoff) });
     assert.equal(quoteResponse.status, 201);
     const quote = await quoteResponse.json() as any;
+    assert.equal(quotes[0].incentivePaise, 1500);
+    assert.equal(quotes[0].captainFeePaise, quotes[0].farePaise - Math.round(quotes[0].farePaise * 0.2) + 1500);
     const body = { quoteId: quote.quoteId, externalOrderId: 'mobile-check-001', pickup, dropoff, paymentMode: 'PREPAID' };
     assert.equal((await post('orders', { ...body, pickup: { ...pickup, latitude: 12 } })).status, 409);
     assert.equal((await post('orders', body)).status, 201);

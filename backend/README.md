@@ -47,6 +47,7 @@ the existing MobileAccount/campaign tables, linked by the verified Firebase UID.
    splash video uses that same URL. Remove CAPTAIN_SERVICE_URL and ADMIN_API_URL.
 
 Admin App captains, App deliveries and App support pages show actual app data.
+App deliveries can show test and live bookings and edit each environment's fare settings. The per-kilometre rate applies after the included distance. A fixed incentive per delivered order is added to rider earnings, not the customer fare; existing quotes retain the incentive saved when they were created. Deploy migration `20261215000200_delivery_incentive` before starting the updated backend.
 Super Admin has access automatically; grant captains.view/captains.manage and
 support.view/support.manage to other roles as needed. KYC approval requires all
 four private uploaded documents plus vehicle details. A client cannot approve

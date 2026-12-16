@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 
 type Address = { name: string; phone: string; address: string; area: string; plusCode: string; latitude: string; longitude: string };
-type Quote = { quoteId: string; environment: string; fare: { amountPaise: number }; expiresAt: string };
+type Quote = { quoteId: string; environment: string; fare: { amountPaise: number }; riderEarningsPaise: number; incentivePaise: number; expiresAt: string };
 const emptyAddress: Address = { name: "", phone: "", address: "", area: "Erode", plusCode: "", latitude: "", longitude: "" };
 
 export function CreateAppOrder() {
@@ -34,13 +34,13 @@ export function CreateAppOrder() {
     } catch (error) { setError(error instanceof Error ? error.message : "Could not create order"); }
     finally { setBusy(false); }
   }
-  return <form className="card stack" onSubmit={event => { event.preventDefault(); void submit(); }}>
+  return <form className="card stack order-create" onSubmit={event => { event.preventDefault(); void submit(); }}>
     <h2>Create mobile app order</h2>
     <p>Uses the rider app delivery environment. Enter real pickup and delivery coordinates near your phone. This creates a prepaid delivery; use a unique reference for each order.</p>
     <fieldset disabled={busy} className="stack">
       <label>Order reference<input required maxLength={100} value={reference} onChange={event => { setReference(event.target.value); setQuote(null); }} placeholder="mobile-check-001" /></label>
       {([{ title: "Pickup", value: pickup, update: setPickup }, { title: "Delivery", value: dropoff, update: setDropoff }]).map(({ title, value, update }) =>
-        <fieldset key={title} className="stack"><legend>{title}</legend>
+        <fieldset key={title} className="address-fields"><legend>{title}</legend>
           {(["name", "phone", "address", "area", "plusCode", "latitude", "longitude"] as const).map(key =>
             <label key={key}>{({ name: "Contact name", phone: "Phone", address: "Street address", area: "Area", plusCode: "Google Maps Plus Code", latitude: "Latitude", longitude: "Longitude" })[key]}
               <input required value={value[key]} type={key === "latitude" || key === "longitude" ? "number" : "text"}
@@ -53,7 +53,7 @@ export function CreateAppOrder() {
                 onChange={event => { update({ ...value, [key]: event.target.value }); setQuote(null); }} />
             </label>)}
         </fieldset>)}
-      {quote && <p>Fare: ₹{(quote.fare.amountPaise / 100).toFixed(2)} · {quote.environment} · Quote expires {new Date(quote.expiresAt).toLocaleTimeString()}</p>}
+      {quote && <p>Fare: ₹{(quote.fare.amountPaise / 100).toFixed(2)} · Rider earnings: ₹{(quote.riderEarningsPaise / 100).toFixed(2)} (includes ₹{(quote.incentivePaise / 100).toFixed(2)} incentive) · {quote.environment} · Quote expires {new Date(quote.expiresAt).toLocaleTimeString()}</p>}
       <button disabled={busy} type="submit">{busy ? "Please wait…" : quote ? "Create prepaid order" : "Get delivery quote"}</button>
     </fieldset>
     {error && <p className="error" role="alert">{error}</p>}

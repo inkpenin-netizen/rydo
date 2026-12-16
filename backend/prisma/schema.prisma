@@ -264,6 +264,7 @@ model DeliveryQuote {
   pickupEtaMinutes Int
   farePaise Int
   captainFeePaise Int
+  incentivePaise Int @default(0)
   distanceSource String
   pricingVersion Int
   expiresAt DateTime
@@ -335,6 +336,7 @@ model DeliveryPricing {
   minimumFeePaise Int
   commissionPercent Float
   nightChargePaise Int @default(0)
+  incentivePaise Int @default(0)
   taxIncluded Boolean @default(false)
   version Int @default(1)
   updatedAt DateTime @updatedAt

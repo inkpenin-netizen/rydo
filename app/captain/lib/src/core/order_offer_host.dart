@@ -166,6 +166,8 @@ class _OrderOfferHostState extends State<OrderOfferHost>
                           '${offer!['environment'] == 'test' ? 'Test earnings' : 'Estimated earnings'}: ₹${(offer!['fee'] as num? ?? 0).toStringAsFixed(2)}',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
+                        if ((offer!['incentive'] as num? ?? 0) > 0)
+                          Text('Includes ₹${(offer!['incentive'] as num).toStringAsFixed(2)} incentive'),
                         if (error != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 12),

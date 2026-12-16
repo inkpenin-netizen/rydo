@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { FilterToolbar } from "../../../components/filter-toolbar";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -110,6 +111,7 @@ function Admins() {
             className="btn secondary"
             onClick={() => {
               update.reset();
+              void roles.refetch();
               setEdit(ctx.row.original);
             }}
           >
@@ -146,6 +148,13 @@ function Admins() {
         )}
       </div>
       <div className="card">
+        {me.data?.superAdmin && roles.data?.length === 0 && (
+          <div className="notice admin-access-help">
+            <strong>Create an access role first</strong>
+            <p>Admins need a role to use Pickus. Choose the permissions on the Roles & permissions page, then return here and select that role under Manage.</p>
+            <Link className="btn secondary" href="/roles">Create an access role</Link>
+          </div>
+        )}
         <FilterToolbar
           search={{
             label: "Search administrators",
@@ -250,6 +259,7 @@ function Admins() {
           <fieldset>
             <legend>Assigned roles</legend>
             <ErrorMessage error={roles.error} />
+            {roles.isPending && <p className="muted">Loading available roles…</p>}
             {roles.data?.map((r) => (
               <label className="permission" key={r.id}>
                 <input
@@ -257,11 +267,11 @@ function Admins() {
                   value={r.id}
                   {...form.register("roleIds")}
                 />
-                {r.name}
+                <span><strong>{r.name}</strong><small className="muted role-summary">{r.permissions.length} permissions</small></span>
               </label>
             ))}
-            {!roles.data?.length && (
-              <p>Create a role first, or add this account without access.</p>
+            {roles.data?.length === 0 && (
+              <p>Create a role on <Link className="text-link" href="/roles">Roles & permissions</Link> before adding this admin.</p>
             )}
           </fieldset>
           {Object.entries(form.formState.errors).map(([k, v]) => (
@@ -272,7 +282,7 @@ function Admins() {
           <ErrorMessage error={create.error} />
           <button
             className="btn"
-            disabled={create.isPending || roles.isPending}
+            disabled={create.isPending || roles.isPending || !roles.data?.length}
           >
             Create administrator
           </button>
@@ -312,7 +322,9 @@ function Admins() {
               Account active
             </label>
             <fieldset>
-              <legend>Roles</legend>
+              <legend>Access roles</legend>
+              <ErrorMessage error={roles.error} />
+              {roles.isPending && <p className="muted">Loading available roles…</p>}
               {roles.data?.map((r) => (
                 <label className="permission" key={r.id}>
                   <input
@@ -321,9 +333,16 @@ function Admins() {
                     type="checkbox"
                     defaultChecked={edit.roles.some((a) => a.id === r.id)}
                   />
-                  {r.name}
+                  <span><strong>{r.name}</strong><small className="muted role-summary">{r.permissions.map((p) => p.replaceAll(".", " / ")).join(", ") || "No permissions in this role"}</small></span>
                 </label>
               ))}
+              {roles.data?.length === 0 && (
+                <div className="admin-access-empty">
+                  <p>No access roles exist yet. Create a role with the permissions this admin needs, then return to Manage.</p>
+                  <Link className="btn secondary" href="/roles" onClick={() => editDialog.current?.close()}>Create an access role</Link>
+                </div>
+              )}
+              {!!roles.data?.length && <p className="muted">Select one or more roles. The admin receives the permissions listed under each selected role.</p>}
             </fieldset>
             <div className="notice">
               Saving revokes this administrator’s active sessions. Super Admin
@@ -339,8 +358,8 @@ function Admins() {
               />
             </label>
             <ErrorMessage error={update.error} />
-            <button className="btn" disabled={update.isPending}>
-              Confirm changes
+            <button className="btn" disabled={update.isPending || roles.isPending || !roles.data}>
+              Save access changes
             </button>
           </form>
         )}
