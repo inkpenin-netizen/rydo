@@ -435,6 +435,7 @@ export function captainRoutes(
       orders: orders.map((o) => ({
         id: o.id,
         fee: o.quote.captainFeePaise / 100,
+        incentive: o.quote.incentivePaise / 100,
       })),
     });
   });
@@ -444,6 +445,7 @@ export function captainRoutes(
     type: "delivery_earnings",
     status: "posted",
     amountPaise: o.quote.captainFeePaise,
+    incentivePaise: o.quote.incentivePaise,
     postedAt: o.deliveredAt?.toISOString() ?? null,
     month: o.deliveredAt
       ? new Date(o.deliveredAt.getTime() + 330 * 60000)

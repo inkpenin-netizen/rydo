@@ -39,7 +39,8 @@ export async function priceRoute(environment: Environment, pickup: Point, dropof
       + (night ? pricing.nightChargePaise : 0));
   if (!Number.isSafeInteger(farePaise) || farePaise > 10000000) throw new HttpError(422, 'Route exceeds fare limit');
   return { distanceMeters, durationSeconds, distanceSource, farePaise,
-    captainFeePaise: farePaise - Math.round(farePaise * pricing.commissionPercent / 100),
+    captainFeePaise: farePaise - Math.round(farePaise * pricing.commissionPercent / 100) + pricing.incentivePaise,
+    incentivePaise: pricing.incentivePaise,
     pricingVersion: pricing.version,
     pickupEtaMinutes: Math.ceil(numeric('DELIVERY_PICKUP_ETA_MINUTES', 15)) };
 }

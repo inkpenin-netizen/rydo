@@ -21,7 +21,7 @@ export function captainOrder(o: Order) {
   const drop = o.dropoff as Record<string, unknown>;
   return { id: o.id, externalOrderId: o.externalOrderId, status: o.status, captainId: o.captainId, store: o.pickup,
     customer: ['picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested', 'returned'].includes(o.status) ? drop : o.status === 'requested' ? { area: drop.area } : {},
-    items: 1, fee: o.quote.captainFeePaise / 100, paymentMode: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? ((o.pickup as Record<string, unknown>).demoPaymentMode ?? 'PREPAID') : 'PREPAID', proofMode: 'photo',
+    items: 1, fee: o.quote.captainFeePaise / 100, incentive: o.quote.incentivePaise / 100, paymentMode: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? ((o.pickup as Record<string, unknown>).demoPaymentMode ?? 'PREPAID') : 'PREPAID', proofMode: 'photo',
     deliveryRouteKm: o.quote.distanceSource === 'road_route' ? o.quote.distanceMeters / 1000 : null,
     estimatedMinutes: Math.ceil(o.quote.durationSeconds / 60), createdAt: o.createdAt, expiresAt: o.assignmentDeadline,
     events: o.events.map(e => ({ status: (e.payload as any).internalStatus, at: e.createdAt.toISOString() })), failureReason: o.failureReason,
@@ -32,7 +32,8 @@ export async function createQuote(db: PrismaClient, environment: Environment, ra
   if (!pricing) throw new HttpError(503, 'Configure delivery pricing in the admin panel');
   const route = await priceRoute(environment, body.pickup, body.dropoff, pricing);
   const q = await db.deliveryQuote.create({ data: { ...body, ...route, environment, expiresAt: new Date(Date.now() + 600000) } });
-  return { quoteId: q.id, environment, fare: { amountPaise: q.farePaise, currency: 'INR', taxIncluded: true }, distanceMeters: q.distanceMeters,
+  return { quoteId: q.id, environment, fare: { amountPaise: q.farePaise, currency: 'INR', taxIncluded: true },
+    riderEarningsPaise: q.captainFeePaise, incentivePaise: q.incentivePaise, distanceMeters: q.distanceMeters,
     distanceSource: q.distanceSource, pickupEtaMinutes: q.pickupEtaMinutes, deliveryEtaMinutes: q.pickupEtaMinutes + Math.ceil(q.durationSeconds / 60),
     etaType: 'estimate_not_guarantee', expiresAt: q.expiresAt, pricingVersion: q.pricingVersion };
 }

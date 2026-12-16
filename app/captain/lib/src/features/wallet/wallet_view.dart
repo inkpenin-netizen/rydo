@@ -573,6 +573,8 @@ class _WalletViewState extends State<WalletView> {
                 ),
               ),
               _detail('Status', sheet.tr('Posted')),
+              if ((item['incentivePaise'] as num? ?? 0) > 0)
+                _detail('Includes incentive', _signedMoney(item['incentivePaise'] as int)),
               _detail(
                 'Date and time',
                 _dateTime(sheet, item['postedAt'] as String?, full: true),

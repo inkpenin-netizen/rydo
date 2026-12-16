@@ -23,6 +23,36 @@
   scrollbar-color: #dce8ed transparent;
   padding-right: 2px;
 }
+.nav-section {
+  border-bottom: 1px solid #e8eff3;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+}
+.nav-section-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #375466;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 12px;
+  text-align: left;
+}
+.nav-section-toggle:hover,
+.nav-section-toggle:focus-visible {
+  background: #e9f8fb;
+}
+.nav-section-toggle svg {
+  transition: transform 160ms ease;
+}
+.nav-section-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
 .nav-group {
   margin-bottom: 14px;
 }
@@ -1147,6 +1177,7 @@ textarea {
   width: 52px;
 }
 .sidebar-collapsed .workspace-label,
+.sidebar-collapsed .nav-section-toggle,
 .sidebar-collapsed .nav-group h3,
 .sidebar-collapsed nav a span,
 .sidebar-collapsed nav a b,

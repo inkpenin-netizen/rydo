@@ -1,0 +1,2 @@
+ALTER TABLE "DeliveryPricing" ADD COLUMN "incentivePaise" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "DeliveryQuote" ADD COLUMN "incentivePaise" INTEGER NOT NULL DEFAULT 0;

@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Admin } from "../../../lib/api";
 import { Guard } from "../../../components/shell";
 import { CreateAppOrder } from "../../../features/create-app-order";
+import { PricingForm, type DeliveryPricing } from "../../../features/delivery-pricing";
 
-type Order = { id: string; externalOrderId: string; environment: string; status: string; captainId: string | null; failureReason: string | null };
+type Order = { id: string; externalOrderId: string; environment: string; status: string; captainId: string | null; failureReason: string | null; createdAt: string; assignmentDeadline?: string };
 type Dispatch = { environment: string; radiusEnabled: boolean; radiusMeters: number };
 export default function Page() { return <Guard permission="delivery.view"><Deliveries /></Guard>; }
 
@@ -42,20 +43,26 @@ function RadiusForm({ settings, canManage }: { settings: Dispatch; canManage: bo
 }
 
 function Deliveries() {
-  const data = useQuery({ queryKey: ["app-deliveries"], queryFn: () => api<{ orders: Order[]; dispatch: Dispatch[] }>("/admin/delivery"), refetchInterval: 10000 });
+  const [panel, setPanel] = useState("orders");
+  const data = useQuery({ queryKey: ["app-deliveries"], queryFn: () => api<{ orders: Order[]; dispatch: Dispatch[]; pricing: DeliveryPricing[] }>("/admin/delivery"), refetchInterval: 10000 });
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Admin>("/auth/me") });
   const canManage = !!me.data && (me.data.superAdmin || me.data.permissions.includes("delivery.manage"));
-  const orders = data.data?.orders.filter(order => order.environment === "live" && !order.externalOrderId.startsWith("demo:"));
+  const orders = data.data?.orders ?? [];
   return <section className="stack">
-    <h1>App deliveries</h1>
-    <p>Recent live bookings from the same database used by the Rider app.</p>
-    <p>To receive an order on your phone: sign in with an approved rider account, enable GPS, go online, and stay within the pickup radius.</p>
-    {canManage && <CreateAppOrder />}
+    <header className="page-heading"><div><span className="eyebrow">Operations</span><h1>Orders & deliveries</h1><p>Bookings and delivery controls for your rider app.</p></div></header>
+    <div className="delivery-tabs" aria-label="Delivery sections">{[["orders", "Recent orders"], ...(canManage ? [["create", "Create order"]] : []), ["pricing", "Fares & incentives"], ["radius", "Pickup radius"]].map(([key, label]) => <button key={key} type="button" aria-pressed={panel === key} onClick={() => setPanel(key)}>{label}</button>)}</div>
+
+    {panel === "create" && <p className="notice">To receive an order on your phone: sign in with an approved rider account, enable GPS, go online, and stay within the pickup radius.</p>}
+    <div hidden={panel !== "create"}>{canManage && <CreateAppOrder />}</div>
     {data.error && <p className="error" role="alert">{data.error.message}</p>}
     {data.isPending && <p>Loading deliveries...</p>}
-    <h2>Rider pickup radius</h2>
+    <section hidden={panel !== "radius"}><div className="stack"><h2>Rider pickup radius</h2>
     <p>Default: 5,000 metres (5 km). Changes apply to new offers and acceptance; assigned deliveries continue. Test and live settings are separate.</p>
-    {data.data?.dispatch.map(settings => <RadiusForm key={settings.environment} settings={settings} canManage={canManage} />)}
-    <div className="card" style={{ overflowX: "auto" }}><table><thead><tr><th>Booking</th><th>Environment</th><th>Rider</th><th>Status</th></tr></thead><tbody>{orders?.map(o => <tr key={o.id}><td>{o.externalOrderId}<br />{o.id}</td><td>{o.environment}</td><td>{o.captainId || "Unassigned"}</td><td>{o.status}<br />{o.failureReason}</td></tr>)}</tbody></table>{orders?.length === 0 && <p>No bookings yet.</p>}</div>
+    <div className="settings-grid">{data.data?.dispatch.map(settings => <RadiusForm key={settings.environment} settings={settings} canManage={canManage} />)}</div></div></section>
+    <section hidden={panel !== "pricing"}><div className="stack"><h2>Fares & incentives</h2>
+    <p>Quotes use the saved rate for their environment. Test and live pricing are separate.</p>
+    <div className="settings-grid">{(["live", "test"] as const).map(environment => <PricingForm key={environment} environment={environment}
+      pricing={data.data?.pricing.find(item => item.environment === environment)} canManage={canManage} />)}</div></div></section>
+    <div hidden={panel !== "orders"} className="card" style={{ overflowX: "auto" }}><h2>Recent bookings</h2><table><thead><tr><th>Booking</th><th>Environment</th><th>Rider</th><th>Status</th><th>Created</th><th>Offer expires</th></tr></thead><tbody>{orders.map(o => <tr key={o.id}><td>{o.externalOrderId}<br /><small>{o.id}</small></td><td>{o.environment}</td><td>{o.captainId || "Unassigned"}</td><td>{o.status}{o.failureReason && <><br />{o.failureReason}</>}</td><td>{new Date(o.createdAt).toLocaleString()}</td><td>{o.status === "requested" && o.assignmentDeadline ? new Date(o.assignmentDeadline).toLocaleString() : "—"}</td></tr>)}</tbody></table>{orders.length === 0 && <p>No bookings yet.</p>}</div>
   </section>;
 }
