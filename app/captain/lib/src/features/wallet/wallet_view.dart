@@ -267,7 +267,11 @@ class _WalletViewState extends State<WalletView> {
     return _WalletCard(
       child: DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [_teal, _brand]),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF00C5CF), Color(0xFF0093A5)],
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 18, 0, 0),
@@ -279,12 +283,21 @@ class _WalletViewState extends State<WalletView> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const _IconBadge(Icons.account_balance_wallet_outlined),
+                      const CircleAvatar(
+                        radius: 23,
+                        backgroundColor: Color(0xFFF0FDFF),
+                        child: Icon(
+                          Icons.account_balance_wallet_outlined,
+                          color: Color(0xFF00A4B4),
+                          size: 26,
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       const CaptainText(
                         'Wallet Balance',
                         style: TextStyle(
                           color: Colors.white,
+                          fontSize: 18,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -292,7 +305,7 @@ class _WalletViewState extends State<WalletView> {
                         balance == null ? '—' : _money(balance),
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 32,
+                          fontSize: 36,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
@@ -315,7 +328,7 @@ class _WalletViewState extends State<WalletView> {
                   child: ExcludeSemantics(
                     child: Image.asset(
                       _illustration,
-                      height: 154,
+                      height: 174,
                       fit: BoxFit.contain,
                     ),
                   ),
@@ -332,6 +345,7 @@ class _WalletViewState extends State<WalletView> {
     final amount = _wallet?['todayEarnedPaise'] as int?;
     return _WalletCard(
       child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
         leading: const _IconBadge(Icons.today_outlined),
         title: const CaptainText(
           "Today's Earnings",
@@ -350,22 +364,415 @@ class _WalletViewState extends State<WalletView> {
     );
   }
 
-  Widget _withdrawAction() => _WalletCard(
-    child: ListTile(
-      leading: const _IconBadge(Icons.account_balance_outlined),
-      title: const CaptainText(
-        'Withdraw',
-        style: TextStyle(fontWeight: FontWeight.w800),
+  Widget _withdrawAction() {
+    final payouts = (_wallet?['payouts'] as List? ?? []);
+    return _WalletCard(
+      child: Column(
+        children: [
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 18,
+              vertical: 4,
+            ),
+            leading: const _IconBadge(Icons.payments_outlined),
+            title: const CaptainText(
+              'Withdraw',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: const CaptainText(
+              'Weekly withdrawal requests open every Tuesday (IST)',
+              style: TextStyle(color: _muted),
+            ),
+            trailing: const Icon(Icons.chevron_right, color: _teal),
+            onTap: _showWithdrawal,
+          ),
+          const Divider(height: 1),
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 13),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFFE8F8FA), Color(0xFFDEF5F9)],
+              ),
+            ),
+            child: Row(
+              children: [
+                const Expanded(flex: 2, child: _WithdrawalIllustration()),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const CaptainText(
+                        'Withdrawal Summary',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                          color: Color(0xFF101018),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.only(left: 18),
+                        decoration: const BoxDecoration(
+                          border: Border(
+                            left: BorderSide(color: Color(0xFFB8D4DE)),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Available: ${_money(_wallet?['withdrawablePaise'] as int? ?? 0)}',
+                              style: const TextStyle(
+                                color: Color(0xFF29354D),
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Requests: ${payouts.length}',
+                              style: const TextStyle(
+                                color: Color(0xFF29354D),
+                                fontSize: 15,
+                              ),
+                            ),
+                            if (payouts.isNotEmpty)
+                              Text(
+                                'Latest: ${_money((payouts.first as Map)['amountPaise'] as int)} · ${(payouts.first as Map)['status']}',
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
-      subtitle: CaptainText(
-        _api.enabled
-            ? 'Bank payouts are currently unavailable'
-            : 'Connect to the rider service to view your wallet',
-        style: const TextStyle(color: _muted),
+    );
+  }
+
+  Future<void> _showWithdrawal() async {
+    final controller = TextEditingController(
+      text: _wallet?['gpayNumber'] as String? ?? '',
+    );
+    var saving = false;
+    String? error;
+    final route = ModalBottomSheetRoute<void>(
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: const Color(0xFFF3FBFF),
+      modalBarrierColor: const Color(0x99081118),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
-      trailing: const Icon(Icons.lock_outline_rounded, color: _muted, size: 20),
-    ),
-  );
+      clipBehavior: Clip.antiAlias,
+      constraints: const BoxConstraints(maxWidth: 550),
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, update) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            22,
+            12,
+            22,
+            MediaQuery.viewInsetsOf(sheet).bottom +
+                MediaQuery.paddingOf(sheet).bottom +
+                22,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 52,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF94A3B3),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: Color(0xFFCDF6FA),
+                      child: Icon(
+                        Icons.account_balance_wallet_outlined,
+                        color: Color(0xFF009AA8),
+                        size: 29,
+                      ),
+                    ),
+                    SizedBox(width: 15),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          CaptainText(
+                            'Withdraw Earnings',
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF101018),
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          CaptainText(
+                            'Add your GPay number to receive payouts.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF25304F),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _WithdrawalBalance(
+                  amount: _wallet?['withdrawablePaise'] as int? ?? 0,
+                ),
+                const SizedBox(height: 24),
+                TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.phone,
+                  maxLength: 10,
+                  onChanged: (_) => update(() {}),
+                  buildCounter:
+                      (
+                        _, {
+                        required currentLength,
+                        required isFocused,
+                        required maxLength,
+                      }) => null,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(
+                    color: Color(0xFF25304F),
+                    fontSize: 14,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: 'GPay Mobile Number',
+                    floatingLabelBehavior: FloatingLabelBehavior.always,
+                    labelStyle: const TextStyle(
+                      color: Color(0xFF25304F),
+                      fontWeight: FontWeight.w600,
+                    ),
+                    hintText: 'Enter your GPay number',
+                    hintStyle: const TextStyle(color: Color(0xFF7C879D)),
+                    prefixIcon: const Icon(
+                      Icons.phone_outlined,
+                      color: Color(0xFF00A6B4),
+                      size: 22,
+                    ),
+                    suffixIcon: Padding(
+                      padding: const EdgeInsets.only(right: 12, top: 26),
+                      child: Text(
+                        '${controller.text.length}/10',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF455370),
+                        ),
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: 18,
+                      horizontal: 12,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF00B1BC),
+                        width: 1.5,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF009AA8),
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 13),
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF2F9FD), Color(0xFFE4F4F9)],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE0F1F8)),
+                  ),
+                  child: const ListTile(
+                    enabled: false,
+                    leading: Icon(
+                      Icons.account_balance_outlined,
+                      color: Color(0xFF8293A5),
+                      size: 23,
+                    ),
+                    title: CaptainText(
+                      'Upload Bank Details',
+                      style: TextStyle(fontSize: 13, color: Color(0xFF415170)),
+                    ),
+                    subtitle: CaptainText(
+                      'Currently unavailable',
+                      style: TextStyle(fontSize: 11, color: Color(0xFF6E7C93)),
+                    ),
+                    trailing: Icon(
+                      Icons.lock_outline_rounded,
+                      color: Color(0xFF8299A8),
+                      size: 19,
+                    ),
+                    dense: true,
+                  ),
+                ),
+                const SizedBox(height: 15),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 17,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE4F4F9),
+                    borderRadius: BorderRadius.circular(17),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline,
+                        color: Color(0xFF009FB1),
+                        size: 19,
+                      ),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: CaptainText(
+                          'Withdrawal requests open every Tuesday (IST).',
+                          style: TextStyle(
+                            color: Color(0xFF394765),
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(error!, style: const TextStyle(color: _debit)),
+                  ),
+                const SizedBox(height: 22),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF00B8BE), Color(0xFF007D8A)],
+                    ),
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x3300A4B4),
+                        blurRadius: 12,
+                        offset: Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      disabledBackgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      minimumSize: const Size.fromHeight(50),
+                      foregroundColor: Colors.white,
+                      textStyle: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: saving
+                        ? null
+                        : () async {
+                            if (!RegExp(
+                              r'^[6-9]\d{9}$',
+                            ).hasMatch(controller.text)) {
+                              update(
+                                () => error =
+                                    'Enter a valid 10-digit GPay mobile number',
+                              );
+                              return;
+                            }
+                            update(() {
+                              saving = true;
+                              error = null;
+                            });
+                            try {
+                              await _api.saveGpayNumber(controller.text);
+                              if (_wallet?['withdrawalDay'] == true &&
+                                  (_wallet?['withdrawablePaise'] as int? ?? 0) >
+                                      0) {
+                                await _api.requestWithdrawal();
+                              }
+                              if (!sheet.mounted) return;
+                              Navigator.of(sheet).pop();
+                              await _refresh();
+                            } catch (e) {
+                              if (sheet.mounted) {
+                                update(
+                                  () => error = e is CaptainApiException
+                                      ? e.message
+                                      : 'Could not save your request. Try again.',
+                                );
+                              }
+                            } finally {
+                              if (sheet.mounted) update(() => saving = false);
+                            }
+                          },
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.check_circle,
+                          color: Colors.white,
+                          size: 25,
+                        ),
+                        const SizedBox(width: 13),
+                        Flexible(
+                          child: Text(
+                            saving
+                                ? 'Please wait...'
+                                : _wallet?['withdrawalDay'] == true &&
+                                      (_wallet?['withdrawablePaise'] as int? ??
+                                              0) >
+                                          0
+                                ? 'Request withdrawal'
+                                : 'Save GPay Number',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await Navigator.of(context).push(route);
+    await route.completed;
+    controller.dispose();
+  }
 
   Widget _historyHeader(BuildContext context) => Wrap(
     alignment: WrapAlignment.spaceBetween,
@@ -574,7 +981,10 @@ class _WalletViewState extends State<WalletView> {
               ),
               _detail('Status', sheet.tr('Posted')),
               if ((item['incentivePaise'] as num? ?? 0) > 0)
-                _detail('Includes incentive', _signedMoney(item['incentivePaise'] as int)),
+                _detail(
+                  'Includes incentive',
+                  _signedMoney(item['incentivePaise'] as int),
+                ),
               _detail(
                 'Date and time',
                 _dateTime(sheet, item['postedAt'] as String?, full: true),
@@ -683,6 +1093,272 @@ class _WalletViewState extends State<WalletView> {
   }
 }
 
+class _WithdrawalIllustration extends StatelessWidget {
+  const _WithdrawalIllustration();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      height: 80,
+      child: FittedBox(
+        child: SizedBox(
+          width: 96,
+          height: 80,
+          child: Stack(
+            children: [
+              Positioned(
+                left: 6,
+                top: 2,
+                child: Container(
+                  width: 73,
+                  height: 73,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFFF5FDFF), Color(0xFFB7E8FA)],
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x1900A2BC),
+                        blurRadius: 5,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Positioned(
+                right: 2,
+                top: 11,
+                width: 57,
+                height: 57,
+                child: CustomPaint(painter: _CoinsPainter()),
+              ),
+              Positioned(
+                left: 20,
+                top: 32,
+                child: Container(
+                  width: 49,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(7),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF00B6C4), Color(0xFF007E91)],
+                    ),
+                    border: Border.all(color: const Color(0xFF54DEEB)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x44006983),
+                        blurRadius: 5,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 53,
+                top: 42,
+                child: Container(
+                  width: 20,
+                  height: 13,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0095A6),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.only(left: 4),
+                  child: const Icon(
+                    Icons.circle,
+                    color: Color(0xFFCBFBFF),
+                    size: 6,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _WithdrawalBalance extends StatelessWidget {
+  const _WithdrawalBalance({required this.amount});
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(17),
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFEAF3FB), Color(0xFFE0F8FA)],
+      ),
+    ),
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 340;
+        return Row(
+          children: [
+            if (!compact) ...[
+              Container(
+                width: 49,
+                height: 49,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [Colors.white, Color(0xFFBCE8FF)],
+                  ),
+                ),
+                child: const CustomPaint(painter: _CoinsPainter()),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const CaptainText(
+                    'Available Balance',
+                    style: TextStyle(
+                      color: Color(0xFF25304F),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    _money(amount),
+                    style: const TextStyle(
+                      color: Color(0xFF008C9B),
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 36,
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              color: const Color(0xFFBDDAE7),
+            ),
+            if (!compact) ...[
+              Container(
+                width: 49,
+                height: 49,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF4FCFF),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFD4EEF9)),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x1100A4B4),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: RichText(
+                  text: const TextSpan(
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                    children: [
+                      TextSpan(
+                        text: 'G',
+                        style: TextStyle(
+                          color: Color(0xFF4285F4),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 19,
+                        ),
+                      ),
+                      TextSpan(
+                        text: 'Pay',
+                        style: TextStyle(color: Color(0xFF303848)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CaptainText(
+                    'Payout via',
+                    style: TextStyle(color: Color(0xFF25304F), fontSize: 12),
+                  ),
+                  SizedBox(height: 3),
+                  CaptainText(
+                    'Google Pay (GPay)',
+                    style: TextStyle(
+                      color: Color(0xFF25304F),
+                      fontWeight: FontWeight.w500,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _CoinsPainter extends CustomPainter {
+  const _CoinsPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 49;
+    canvas.save();
+    canvas.scale(scale);
+    void stack(double x, double y, int count) {
+      for (var i = 0; i < count; i++) {
+        final top = y - i * 4;
+        final rect = Rect.fromLTWH(x, top, 17, 7);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, top + 2, 17, 5),
+            const Radius.circular(2),
+          ),
+          Paint()
+            ..shader = const LinearGradient(
+              colors: [Color(0xFFE6A000), Color(0xFFFFDD28), Color(0xFFCC8C00)],
+            ).createShader(rect),
+        );
+        canvas.drawOval(rect, Paint()..color = const Color(0xFFFFD525));
+        canvas.drawOval(
+          rect.deflate(2),
+          Paint()
+            ..color = const Color(0xFFFFE66B)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .7,
+        );
+      }
+    }
+
+    stack(22, 31, 5);
+    stack(8, 35, 3);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CoinsPainter oldDelegate) => false;
+}
+
 class _HistoryPage {
   _HistoryPage({required this.items, this.cursor});
 
@@ -701,7 +1377,7 @@ class _WalletCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: const BoxDecoration(
-      borderRadius: BorderRadius.all(Radius.circular(18)),
+      borderRadius: BorderRadius.all(Radius.circular(22)),
       boxShadow: [
         BoxShadow(
           color: Color(0x150084A1),
@@ -712,7 +1388,7 @@ class _WalletCard extends StatelessWidget {
     ),
     child: Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(22),
       clipBehavior: Clip.antiAlias,
       child: child,
     ),

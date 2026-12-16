@@ -18,14 +18,24 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.rydo.captain/order_alert")
             .setMethodCallHandler { call, result ->
-                if (call.method != "play") {
+                if (call.method == "stop") {
+                    stopOrderAlert()
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
+                if (call.method != "play" && call.method != "start") {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
                 try {
                     val audio = getSystemService(AUDIO_SERVICE) as AudioManager
                     if (orderTone == null) orderTone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
-                    val toneStarted = orderTone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 650) == true
+                    val continuous = call.method == "start"
+                    val duration = (call.arguments as? Number)?.toInt()?.coerceIn(1, 1800000) ?: 650
+                    val toneStarted = orderTone?.startTone(
+                        if (continuous) ToneGenerator.TONE_DTMF_5 else ToneGenerator.TONE_PROP_BEEP2,
+                        if (continuous) duration else 650
+                    ) == true
                     val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
                     if (vibrator.hasVibrator()) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -78,8 +88,19 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        stopOrderAlert()
         orderTone?.release()
         orderTone = null
         super.onDestroy()
+    }
+
+    private fun stopOrderAlert() {
+        orderTone?.stopTone()
+        (getSystemService(VIBRATOR_SERVICE) as Vibrator).cancel()
+    }
+
+    override fun onPause() {
+        stopOrderAlert()
+        super.onPause()
     }
 }

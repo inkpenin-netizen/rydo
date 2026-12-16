@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'captain_api.dart';
 import 'order_alert.dart';
@@ -25,9 +25,9 @@ class _OrderOfferHostState extends State<OrderOfferHost>
   Map<String, dynamic>? offer;
   bool polling = false, accepting = false, foreground = true;
   String? error;
-  DateTime? lastSound;
   String? offerSession;
   final minimizedOrders = <String>{};
+  String? soundingOffer;
   @override
   void initState() {
     super.initState();
@@ -38,12 +38,17 @@ class _OrderOfferHostState extends State<OrderOfferHost>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     foreground = state == AppLifecycleState.resumed;
-    if (foreground) unawaited(poll(refreshLocation: true));
+    if (foreground) {
+      unawaited(poll(refreshLocation: true));
+    } else {
+      silence();
+    }
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    silence();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -55,6 +60,7 @@ class _OrderOfferHostState extends State<OrderOfferHost>
       minimizedOrders.clear();
     }
     if (!api.enabled || api.token == null) {
+      silence();
       if (offer != null) setState(() => offer = null);
       return;
     }
@@ -70,33 +76,44 @@ class _OrderOfferHostState extends State<OrderOfferHost>
             true,
       );
       // Minimizing silences only this popup, not the shared available orders.
-      final next = valid.where((o) => !minimizedOrders.contains(o['id'])).firstOrNull;
+      final next = valid
+          .where((o) => !minimizedOrders.contains(o['id']))
+          .firstOrNull;
       setState(() {
         if (offer?['id'] != next?['id']) {
           error = null;
-          lastSound = null;
         }
         offer = next;
       });
-      if (next != null &&
-          foreground &&
-          (lastSound == null ||
-              DateTime.now().difference(lastSound!).inSeconds >= 4)) {
-        playOrderAlert();
-        lastSound = DateTime.now();
+      if (next == null || !foreground) {
+        silence();
+      } else if (soundingOffer != next['id']) {
+        silence();
+        soundingOffer = next['id'] as String;
+        unawaited(
+          startOrderAlert(
+            DateTime.parse('${next['expiresAt']}').difference(DateTime.now()),
+          ),
+        );
       }
     } catch (_) {
       // Do not leave a stale, unverified offer actionable after a network failure.
+      silence();
       if (mounted) setState(() => offer = null);
     } finally {
       polling = false;
     }
   }
 
+  void silence() {
+    soundingOffer = null;
+    unawaited(stopOrderAlert());
+  }
+
   Future<void> accept() async {
     if (offer == null || accepting) return;
     final id = offer!['id'] as String;
-    prepareOrderAlert();
+    silence();
     setState(() {
       accepting = true;
       error = null;
@@ -126,27 +143,45 @@ class _OrderOfferHostState extends State<OrderOfferHost>
     children: [
       widget.child,
       if (offer != null) ...[
-        Positioned.fill(child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
-          child: const ModalBarrier(dismissible: false, color: Color(0x660C1830)),
-        )),
-        Positioned.fill(child: SafeArea(
-          child: Align(alignment: Alignment.bottomCenter,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
-              child: DeliveryOfferCard(
-                key: ValueKey(offer!['id']),
-                order: offer!, accepting: accepting, error: error,
-                onAccept: accept,
-                onMinimize: () {
-                  if (accepting) return;
-                  minimizedOrders.add(offer!['id'] as String);
-                  setState(() => offer = null);
-                },
+        Positioned.fill(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+            child: const ModalBarrier(
+              dismissible: false,
+              color: Color(0x660C1830),
+            ),
+          ),
+        ),
+        Positioned.fill(
+          child: SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+                child: DeliveryOfferCard(
+                  key: ValueKey(offer!['id']),
+                  order: offer!,
+                  accepting: accepting,
+                  error: error,
+                  onAccept: accept,
+                  onReject: () {
+                    if (accepting) return;
+                    final id = offer!['id'] as String;
+                    silence();
+                    api.rejectOrder(id);
+                    setState(() => offer = null);
+                  },
+                  onMinimize: () {
+                    if (accepting) return;
+                    silence();
+                    minimizedOrders.add(offer!['id'] as String);
+                    setState(() => offer = null);
+                  },
+                ),
               ),
             ),
           ),
-        )),
+        ),
       ],
     ],
   );

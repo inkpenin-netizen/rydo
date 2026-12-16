@@ -28,11 +28,22 @@ void main() {
           expect(find.text("Today's Earnings"), findsOneWidget);
           expect(find.text('₹72.50'), findsOneWidget);
           expect(find.text('₹1,250.00'), findsOneWidget);
-          expect(
-            find.text('Bank payouts are currently unavailable'),
-            findsOneWidget,
-          );
-          await tester.drag(find.byType(CustomScrollView), const Offset(0, -220));
+          expect(find.text('Withdrawal Summary'), findsOneWidget);
+          expect(find.text('Requests: 0'), findsOneWidget);
+          await tester.tap(find.text('Withdraw'));
+          await tester.pumpAndSettle();
+          expect(find.text('Withdraw Earnings'), findsOneWidget);
+          expect(find.text('Google Pay (GPay)'), findsOneWidget);
+          expect(find.text('Currently unavailable'), findsOneWidget);
+          expect(find.text('Save GPay Number'), findsOneWidget);
+          await tester.enterText(find.byType(TextField), '123');
+          await tester.tap(find.text('Save GPay Number'));
+          await tester.pumpAndSettle();
+          expect(find.text('Enter a valid 10-digit GPay mobile number'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          Navigator.of(tester.element(find.text('Withdraw Earnings'))).pop();
+          await tester.pumpAndSettle();
+          await tester.scrollUntilVisible(find.text('December 2026'), 100, scrollable: find.byType(Scrollable).first);
           await tester.pumpAndSettle();
           expect(find.text('December 2026'), findsOneWidget);
           expect(find.textContaining('+ ₹1,000.00'), findsOneWidget);
@@ -41,6 +52,7 @@ void main() {
             '/api/v1/wallet',
             '/api/v1/wallet/transactions?month=2026-12',
           ]);
+          await tester.scrollUntilVisible(find.byTooltip('Filter transactions'), -80, scrollable: find.byType(Scrollable).first);
           await tester.tap(find.byTooltip('Filter transactions'));
           await tester.pumpAndSettle();
           await tester.tap(
@@ -113,6 +125,7 @@ void main() {
         await tester.tap(find.text('Try Again'));
         await tester.pumpAndSettle();
         expect(find.text('₹0.00'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('No Transactions Yet'), 100, scrollable: find.byType(Scrollable).first);
         expect(find.text('No Transactions Yet'), findsOneWidget);
         expect(attempts, 2);
       },

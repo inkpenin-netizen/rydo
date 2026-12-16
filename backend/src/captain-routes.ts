@@ -240,6 +240,15 @@ export function captainRoutes(
   r.patch("/captain/availability", async (req, res) => {
     const data = z.object({ online: z.boolean() }).strict().parse(req.body);
     await db.$transaction(async (tx) => {
+      // Use the same lock as order acceptance to prevent an offline/claim race.
+      await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${owner(req).id} FOR UPDATE`;
+      if (!data.online) {
+        const active = await tx.deliveryOrder.findFirst({
+          where: { captainId: owner(req).id, activeCaptainKey: { not: null } },
+          select: { id: true },
+        });
+        if (active) throw new HttpError(409, "Complete or resolve your active delivery before going offline.");
+      }
       await tx.captainAccount.update({ where: { id: owner(req).id }, data });
       await tx.mobileAccount.updateMany({
         where: { firebaseUid: owner(req).firebaseUid, application: "CAPTAIN" },
@@ -456,6 +465,14 @@ export function captainRoutes(
   r.get("/wallet", async (req, res) => {
     const credits = (await ownOrders(req)).map(transaction);
     const total = credits.reduce((sum, t) => sum + t.amountPaise, 0);
+    const withdrawals = await db.captainWithdrawal.findMany({
+      where: { captainId: owner(req).id, environment },
+      orderBy: { createdAt: "desc" },
+    });
+    const withdrawnPaise = withdrawals.reduce((sum, w) => sum + w.amountPaise, 0);
+    const availablePaise = Math.max(0, total - withdrawnPaise);
+    const indiaNow = new Date(Date.now() + 330 * 60000);
+    const withdrawalDay = indiaNow.getUTCDay() === 2;
     const today = indiaDay(new Date());
     const todayEarnedPaise = credits
       .filter((t) => t.postedAt && indiaDay(new Date(t.postedAt)) === today)
@@ -475,18 +492,46 @@ export function captainRoutes(
       months.set(c.month, row);
     }
     res.json({
-      balance: total / 100,
+      balance: availablePaise / 100,
       currency: "INR",
-      payouts: [],
-      balancePaise: total,
+      payouts: withdrawals.map((w) => ({ id: w.id, amountPaise: w.amountPaise, status: w.status, createdAt: w.createdAt.toISOString() })),
+      gpayNumber: owner(req).gpayNumber,
+      withdrawalDay,
+      balancePaise: availablePaise,
       totalEarnedPaise: total,
       todayEarnedPaise,
-      payoutAvailable: false,
-      withdrawablePaise: 0,
+      payoutAvailable: withdrawalDay && availablePaise > 0,
+      withdrawablePaise: availablePaise,
       months: [...months.values()].sort((a, b) =>
         b.month.localeCompare(a.month),
       ),
     });
+  });
+  r.put("/wallet/gpay", async (req, res) => {
+    const gpayNumber = z.string().regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit GPay mobile number").parse(req.body?.gpayNumber);
+    await db.captainAccount.update({ where: { id: owner(req).id }, data: { gpayNumber } });
+    res.json({ gpayNumber });
+  });
+  r.post("/wallet/withdrawals", async (req, res) => {
+    const indiaNow = new Date(Date.now() + 330 * 60000);
+    if (indiaNow.getUTCDay() !== 2) throw new HttpError(400, "Withdrawal requests open every Tuesday (IST).");
+    const captain = await db.captainAccount.findUniqueOrThrow({ where: { id: owner(req).id } });
+    if (!captain.gpayNumber) throw new HttpError(400, "Add your GPay number first.");
+    const weekKey = indiaNow.toISOString().slice(0, 10);
+    const credits = (await ownOrders(req)).map(transaction);
+    const total = credits.reduce((sum, t) => sum + t.amountPaise, 0);
+    try {
+      const withdrawal = await db.$transaction(async (tx) => {
+        const previous = await tx.captainWithdrawal.findMany({ where: { captainId: captain.id, environment } });
+        const available = total - previous.reduce((sum, w) => sum + w.amountPaise, 0);
+        if (available <= 0) throw new HttpError(400, "No earnings are available to withdraw.");
+        return tx.captainWithdrawal.create({ data: { captainId: captain.id, environment, weekKey, amountPaise: available, gpayNumber: captain.gpayNumber! } });
+      });
+      res.status(201).json({ id: withdrawal.id, amountPaise: withdrawal.amountPaise, status: withdrawal.status });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new HttpError(409, "A withdrawal was already requested this Tuesday.");
+      throw error;
+    }
   });
   r.get("/wallet/transactions", async (req, res) => {
     const rows = (await ownOrders(req)).map(transaction);

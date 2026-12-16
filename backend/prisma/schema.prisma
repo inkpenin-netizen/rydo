@@ -112,6 +112,22 @@ model CaptainAccount {
   tickets CaptainSupportTicket[]
   incidents CaptainIncident[]
   documents CaptainDocument[]
+  gpayNumber String?
+  withdrawals CaptainWithdrawal[]
+}
+
+model CaptainWithdrawal {
+  id String @id @default(uuid())
+  captainId String
+  captain CaptainAccount @relation(fields: [captainId], references: [id], onDelete: Cascade)
+  environment String
+  weekKey String
+  amountPaise Int
+  gpayNumber String
+  status String @default("requested")
+  createdAt DateTime @default(now())
+  @@unique([captainId, environment, weekKey])
+  @@index([captainId, environment, createdAt])
 }
 
 model CaptainDocument {
@@ -346,5 +362,17 @@ model DeliveryDispatchSettings {
   environment String @id
   radiusEnabled Boolean @default(true)
   radiusMeters Int @default(5000)
+  updatedAt DateTime @updatedAt
+}
+
+// Draft partner API settings. Fetch tests are read-only; no automatic import.
+model PartnerApiConnection {
+  environment String @id
+  settings Json
+  encryptedCredential String?
+  revision Int @default(1)
+  lastTestAt DateTime?
+  lastTestOk Boolean?
+  lastTestMessage String?
   updatedAt DateTime @updatedAt
 }
