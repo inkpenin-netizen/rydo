@@ -1,7 +1,9 @@
-import 'dart:async';
+﻿import 'dart:async';
 import 'package:flutter/material.dart';
 import 'captain_api.dart';
 import 'order_alert.dart';
+import 'delivery_offer_card.dart';
+import 'dart:ui' show ImageFilter;
 
 /// Foreground offers remain visible above every screen without stacking dialogs.
 class OrderOfferHost extends StatefulWidget {
@@ -117,99 +119,27 @@ class _OrderOfferHostState extends State<OrderOfferHost>
     children: [
       widget.child,
       if (offer != null) ...[
-        const Positioned.fill(
-          child: ModalBarrier(dismissible: false, color: Color(0x660C2944)),
-        ),
-        Positioned.fill(
-          child: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Material(
-                  color: Colors.white,
-                  elevation: 16,
-                  borderRadius: BorderRadius.circular(24),
-                  child: Container(
-                    constraints: const BoxConstraints(maxWidth: 390),
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const CircleAvatar(
-                          radius: 30,
-                          backgroundColor: Color(0xFFE0F7FA),
-                          child: Icon(
-                            Icons.delivery_dining,
-                            size: 36,
-                            color: Color(0xFF008CA8),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'New delivery request',
-                          style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '${offer!['store']?['name'] ?? 'Pickup'}',
-                          textAlign: TextAlign.center,
-                        ),
-                        Text(
-                          '${offer!['store']?['address'] ?? offer!['store']?['area'] ?? ''}',
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '${offer!['environment'] == 'test' ? 'Test earnings' : 'Estimated earnings'}: ₹${(offer!['fee'] as num? ?? 0).toStringAsFixed(2)}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        if ((offer!['incentive'] as num? ?? 0) > 0)
-                          Text('Includes ₹${(offer!['incentive'] as num).toStringAsFixed(2)} incentive'),
-                        if (error != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              error!,
-                              style: const TextStyle(color: Colors.red),
-                            ),
-                          ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                onPressed: accepting
-                                    ? null
-                                    : () {
-                                        prepareOrderAlert();
-                                        api.rejectOrder(offer!['id'] as String);
-                                        setState(() => offer = null);
-                                      },
-                                child: const Text('Reject'),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: FilledButton(
-                                onPressed: accepting ? null : accept,
-                                child: Text(
-                                  accepting ? 'Accepting...' : 'Accept',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+        Positioned.fill(child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+          child: const ModalBarrier(dismissible: false, color: Color(0x660C1830)),
+        )),
+        Positioned.fill(child: SafeArea(
+          child: Align(alignment: Alignment.bottomCenter,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+              child: DeliveryOfferCard(
+                key: ValueKey(offer!['id']),
+                order: offer!, accepting: accepting, error: error,
+                onAccept: accept,
+                onReject: () {
+                  if (accepting) return;
+                  api.rejectOrder(offer!['id'] as String);
+                  setState(() => offer = null);
+                },
               ),
             ),
           ),
-        ),
+        )),
       ],
     ],
   );

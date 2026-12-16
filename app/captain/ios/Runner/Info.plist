@@ -21,7 +21,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Rider</string>
+	<string>Pickus Rider</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select profile and identity document images for your Rider account.</string>
 	<key>NSCameraUsageDescription</key>
