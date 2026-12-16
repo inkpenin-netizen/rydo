@@ -2,13 +2,43 @@ package com.rydo.captain
 
 import android.content.Intent
 import android.net.Uri
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var orderTone: ToneGenerator? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.rydo.captain/order_alert")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "play") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                try {
+                    if (orderTone == null) orderTone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
+                    orderTone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 650)
+                    val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
+                    if (vibrator.hasVibrator()) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 220, 140, 320), -1))
+                        } else {
+                            @Suppress("DEPRECATION")
+                            vibrator.vibrate(longArrayOf(0, 220, 140, 320), -1)
+                        }
+                    }
+                    result.success(null)
+                } catch (error: Exception) {
+                    result.error("ORDER_ALERT_FAILED", error.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.rydo.captain/google_maps")
             .setMethodCallHandler { call, result ->
                 if (call.method == "openPhone") {
@@ -40,5 +70,11 @@ class MainActivity : FlutterActivity() {
                     result.success(false)
                 }
             }
+    }
+
+    override fun onDestroy() {
+        orderTone?.release()
+        orderTone = null
+        super.onDestroy()
     }
 }
