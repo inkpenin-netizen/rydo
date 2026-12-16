@@ -12,6 +12,19 @@ void playOrderDecision(bool accepted) {
 }
 
 void playOrderAlert() {
-  unawaited(SystemSound.play(SystemSoundType.alert));
-  unawaited(HapticFeedback.vibrate());
+  unawaited(_playOrderAlert());
+}
+
+const _orderAlertChannel = MethodChannel('com.rydo.captain/order_alert');
+
+Future<void> _playOrderAlert() async {
+  try {
+    await _orderAlertChannel.invokeMethod<void>('play');
+  } on MissingPluginException {
+    await SystemSound.play(SystemSoundType.alert);
+    await HapticFeedback.vibrate();
+  } on PlatformException {
+    await SystemSound.play(SystemSoundType.alert);
+    await HapticFeedback.vibrate();
+  }
 }
