@@ -68,55 +68,59 @@ class _CaptainTabsState extends State<CaptainTabs> {
     final bottom = safeArea.bottom + _bottomGap;
     final clearance = showBar ? bottom + _barHeight + _bottomGap : 0.0;
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        TweenAnimationBuilder<double>(
-          key: ValueKey(('tab-content', _selected)),
-          tween: Tween(begin: .8, end: 1),
-          duration: _transitionDuration(context),
-          curve: Curves.easeOut,
-          builder: (context, opacity, child) =>
-              Opacity(opacity: opacity, child: child),
-          child: RepaintBoundary(child: _screen(clearance)),
-        ),
-        if (showBar)
-          Positioned(
-            left: safeArea.left + 8,
-            right: safeArea.right + 8,
-            bottom: bottom,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: DecoratedBox(
-                  decoration: const BoxDecoration(
-                    borderRadius: BorderRadius.all(Radius.circular(36)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Color(0x290C2944),
-                        blurRadius: 18,
-                        spreadRadius: -2,
-                        offset: Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(36),
-                    clipBehavior: Clip.antiAlias,
-                    child: SizedBox(
-                      height: _barHeight,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: RepaintBoundary(child: _tabRow()),
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBody: true,
+      body: TweenAnimationBuilder<double>(
+        key: ValueKey(('tab-content', _selected)),
+        tween: Tween(begin: .8, end: 1),
+        duration: _transitionDuration(context),
+        curve: Curves.easeOut,
+        builder: (context, opacity, child) =>
+            Opacity(opacity: opacity, child: child),
+        child: RepaintBoundary(child: _screen(clearance)),
+      ),
+      bottomNavigationBar: showBar
+          ? Padding(
+              padding: EdgeInsets.fromLTRB(
+                safeArea.left + 8,
+                0,
+                safeArea.right + 8,
+                bottom,
+              ),
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      borderRadius: BorderRadius.all(Radius.circular(36)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x290C2944),
+                          blurRadius: 18,
+                          spreadRadius: -2,
+                          offset: Offset(0, 5),
+                        ),
+                      ],
+                    ),
+                    child: Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(36),
+                      clipBehavior: Clip.antiAlias,
+                      child: SizedBox(
+                        height: _barHeight,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: RepaintBoundary(child: _tabRow()),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-      ],
+            )
+          : null,
     );
   }
 

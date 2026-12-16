@@ -487,7 +487,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const CaptainText(
-              'Active Order',
+              'Live order tracking',
               style: TextStyle(
                 color: _ink,
                 fontSize: 18,
@@ -496,13 +496,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             ),
             const SizedBox(height: 12),
             if (order == null)
-              CaptainText(
-                widget.online
-                    ? 'Waiting for a delivery request.'
-                    : 'No active delivery. Go online to receive orders.',
-                style: const TextStyle(color: Color(0xFF475569)),
-              )
+              widget.online
+                  ? const _SearchingOrders()
+                  : const CaptainText(
+                      'No active delivery. Go online to receive orders.',
+                      style: TextStyle(color: Color(0xFF475569)),
+                    )
             else ...[
+              _DeliveryProgress(status: '$status'),
+              const SizedBox(height: 14),
               CaptainText(
                 stage,
                 style: const TextStyle(
@@ -934,4 +936,126 @@ class _EarningsWaves extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _EarningsWaves oldDelegate) => false;
+}
+
+class _SearchingOrders extends StatelessWidget {
+  const _SearchingOrders();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 18),
+    child: Column(
+      children: [
+        Semantics(
+          label: 'Searching for delivery requests',
+          child: ExcludeSemantics(
+            child: SizedBox(
+              width: 82,
+              height: 82,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox.expand(
+                    child: CircularProgressIndicator(
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.75
+                          : null,
+                      strokeWidth: 3,
+                      color: _accent,
+                      backgroundColor: _accentTint,
+                    ),
+                  ),
+                  const CircleAvatar(
+                    radius: 32,
+                    backgroundColor: _accentTint,
+                    child: Icon(
+                      Icons.delivery_dining,
+                      color: _accentInk,
+                      size: 36,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const CaptainText(
+          'Searching for orders…',
+          style: TextStyle(
+            color: _accentInk,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const CaptainText(
+          'You are online. New delivery requests will appear here.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Color(0xFF64748B)),
+        ),
+      ],
+    ),
+  );
+}
+
+class _DeliveryProgress extends StatelessWidget {
+  const _DeliveryProgress({required this.status});
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final step = switch (status) {
+      'accepted' => 0,
+      'at_pickup' => 1,
+      'picked_up' => 2,
+      'at_delivery' || 'delivered' => 3,
+      _ => -1,
+    };
+    if (step < 0) return const SizedBox.shrink();
+    const labels = ['Accepted', 'Pickup', 'On the way', 'Drop-off'];
+    const icons = [
+      Icons.check,
+      Icons.storefront_outlined,
+      Icons.delivery_dining,
+      Icons.location_on_outlined,
+    ];
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(
+        4,
+        (index) => Expanded(
+          child: Column(
+            children: [
+              AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 300),
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: index <= step ? _accent : _accentTint,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icons[index],
+                  size: 19,
+                  color: index <= step ? Colors.white : _accentInk,
+                ),
+              ),
+              const SizedBox(height: 6),
+              CaptainText(
+                labels[index],
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: index == step ? FontWeight.w800 : FontWeight.w500,
+                  color: _ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

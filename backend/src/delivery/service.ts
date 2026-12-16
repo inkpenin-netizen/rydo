@@ -29,7 +29,7 @@ export function captainOrder(o: Order) {
 }
 export async function createQuote(db: PrismaClient, environment: Environment, raw: unknown) {
   const body = quoteInput.parse(raw), pricing = await db.deliveryPricing.findUnique({ where: { environment } });
-  if (!pricing) throw new HttpError(503, 'Configure delivery pricing in the admin panel');
+  if (!pricing) throw new HttpError(503, `Configure ${environment} delivery pricing in the admin panel`);
   const route = await priceRoute(environment, body.pickup, body.dropoff, pricing);
   const q = await db.deliveryQuote.create({ data: { ...body, ...route, environment, expiresAt: new Date(Date.now() + 600000) } });
   return { quoteId: q.id, environment, fare: { amountPaise: q.farePaise, currency: 'INR', taxIncluded: true },
