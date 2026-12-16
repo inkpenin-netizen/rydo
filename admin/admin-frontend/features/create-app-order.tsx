@@ -29,7 +29,7 @@ export function CreateAppOrder({ environment, pricingReady, onConfigurePricing }
         });
         setSuccess(`Order ${order.id} created in ${order.environment}. Available to eligible online riders until ${new Date(order.expiresAt).toLocaleTimeString()}.`);
         setQuote(null); setReference("");
-        await client.invalidateQueries({ queryKey: ["app-deliveries"] });
+        void client.invalidateQueries({ queryKey: ["app-deliveries"] });
       }
     } catch (error) { setError(error instanceof Error ? error.message : "Could not create order"); }
     finally { setBusy(false); }

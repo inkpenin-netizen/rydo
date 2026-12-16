@@ -21,8 +21,8 @@ function RadiusForm({ settings, canManage }: { settings: Dispatch; canManage: bo
       method: "PUT", body: JSON.stringify({ radiusEnabled: enabled, radiusMeters: Number(meters) }),
     }),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ["app-deliveries"] });
       setDraft(null); setSaved(true);
+      void client.invalidateQueries({ queryKey: ["app-deliveries"] });
     },
   });
   return <form className="card stack" onSubmit={event => { event.preventDefault(); setSaved(false); save.mutate(); }}>
@@ -44,7 +44,7 @@ function RadiusForm({ settings, canManage }: { settings: Dispatch; canManage: bo
 
 function Deliveries() {
   const [panel, setPanel] = useState("orders");
-  const data = useQuery({ queryKey: ["app-deliveries"], queryFn: () => api<{ orderEnvironment?: "test" | "live"; orders: Order[]; dispatch: Dispatch[]; pricing: DeliveryPricing[] }>("/admin/delivery"), refetchInterval: 10000 });
+  const data = useQuery({ queryKey: ["app-deliveries"], queryFn: () => api<{ orderEnvironment?: "test" | "live"; orders: Order[]; dispatch: Dispatch[]; pricing: DeliveryPricing[] }>("/admin/delivery"), refetchInterval: panel === "orders" ? 30000 : false });
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Admin>("/auth/me") });
   const canManage = !!me.data && (me.data.superAdmin || me.data.permissions.includes("delivery.manage"));
   const orders = data.data?.orders ?? [];
