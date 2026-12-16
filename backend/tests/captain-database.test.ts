@@ -52,12 +52,17 @@ test("PostgreSQL captain/admin share deliveries and serialize competing acceptan
     assert.equal((await call(`/v1/orders/${second.id}/actions/accepted`, "POST", {}, winner)).status, 409);
     assert.equal((await call("/v1/captain/me", "DELETE", undefined, winner)).status, 409);
     const photo = await sharp({ create: { width: 8, height: 8, channels: 3, background: "white" } }).jpeg().toBuffer();
+    const blockedOffline = await call('/v1/captain/availability', 'PATCH', { online: false }, winner);
+    assert.equal(blockedOffline.status, 409);
+    assert.equal((await db.captainAccount.findUniqueOrThrow({ where: { id: winner.id } })).online, true);
     const proof = `data:image/jpeg;base64,${photo.toString("base64")}`;
     for (const [action, body] of [["at_pickup", {}], ["picked_up", { sealIntact: true, photo: proof }], ["at_delivery", {}], ["delivered", { proofType: "photo", photo: proof }]] as const) {
       const result = await call(`/v1/orders/${order.id}/actions/${action}`, "POST", body, winner);
       assert.equal(result.status, 200, `${action}: ${await result.text()}`);
     }
     const wallet = await (await call("/v1/wallet", "GET", undefined, winner)).json();
+    assert.equal((await call('/v1/captain/availability', 'PATCH', { online: false }, winner)).status, 200);
+    assert.equal((await db.captainAccount.findUniqueOrThrow({ where: { id: winner.id } })).online, false);
     assert.equal(wallet.balancePaise, 7250);
     const adminOrders = await (await call("/admin/delivery", "GET", undefined, winner, true)).json();
     assert.equal(adminOrders.orders.find((o: any) => o.id === order.id).status, "delivered");

@@ -15,6 +15,8 @@ import 'module_catalog.dart';
 import 'captain_api.dart';
 import '../features/dashboard/home_dashboard_view.dart';
 import '../features/order_details/delivery_task_view.dart';
+import '../features/order_details/delivery_verification_view.dart';
+import '../features/order_details/pickup_navigation_view.dart';
 import '../features/order_request/package_orders_view.dart';
 
 const captainBlue = AppPalette.navy;
@@ -373,7 +375,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
             ? '/error/server'
             : null;
         if (route != null) {
-          final retry = await Navigator.of(context).pushNamed<bool>(route);
+          final retry = await Navigator.of(context).pushNamed(route);
           if (retry == true && mounted) await runApi(action);
           return;
         }
@@ -549,6 +551,27 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.id == 'pickup_navigation') {
+      return PickupNavigationView(
+        destination: activeOrder?['store'] as Map<String, dynamic>?,
+        onArrived: () => advance('at_pickup', 'pickup_verification'),
+        onModules: () => _showModules(context),
+      );
+    }
+    if (const {'pickup_verification', 'package_handover', 'delivery_verification'}.contains(widget.id)) {
+      final pickup = widget.id != 'delivery_verification';
+      return DeliveryVerificationView(
+        pickup: pickup, photo: proofPhoto, capturing: capturingPhoto,
+        submitting: submittingProof, sealIntact: checked, error: proofError,
+        onSealChanged: (value) => setState(() => checked = value),
+        onPhoto: captureProofPhoto,
+        onConfirm: () => pickup
+          ? confirmWithPhoto('picked_up', 'delivery_navigation', {'sealIntact': checked})
+          : confirmWithPhoto('delivered', 'delivery_success', {'proofType': 'photo'}),
+        onUnable: () => go('failed_delivery'),
+        onModules: () => _showModules(context),
+      );
+    }
     if (widget.id == 'order_details') {
       return DeliveryTaskView(
         order: activeOrder,

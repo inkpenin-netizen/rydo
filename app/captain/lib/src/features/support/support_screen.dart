@@ -63,7 +63,7 @@ const _faqs = [
   (
     'wallet',
     'Can I add a bank account or withdraw?',
-    'Bank account registration and withdrawals are currently unavailable. Wallet & Payout shows earnings from delivered orders.',
+    'Open Wallet & Payout to add your GPay number. You can request a withdrawal every Tuesday (IST). Bank details upload is unavailable.',
   ),
   (
     'account',
@@ -940,17 +940,77 @@ class _TicketFormState extends State<_TicketForm> {
   @override
   Widget build(BuildContext context) {
     final pinnedOrder = widget.orderId;
+    Widget label(String text, {bool required = true}) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text.rich(
+        TextSpan(
+          text: context.tr(text),
+          style: const TextStyle(
+            fontSize: 14,
+            color: Color(0xFF152039),
+            fontWeight: FontWeight.w800,
+          ),
+          children: [
+            if (required)
+              const TextSpan(
+                text: ' *',
+                style: TextStyle(color: Colors.red),
+              ),
+          ],
+        ),
+      ),
+    );
+    InputDecoration field(String hint, IconData icon) => InputDecoration(
+      hintText: context.tr(hint),
+      hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF59667E)),
+      prefixIcon: Icon(icon, color: const Color(0xFF00A5AE), size: 21),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      isDense: true,
+      filled: true,
+      fillColor: const Color(0xFFFAFDFF),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFC3CCE0)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFC3CCE0)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF00ABB5), width: 1.5),
+      ),
+      counterStyle: const TextStyle(fontSize: 11, color: Color(0xFF52617C)),
+    );
     String? mandatory(String? value) => value == null || value.trim().isEmpty
         ? context.tr('This field is required')
         : null;
     return PopScope(
       canPop: !_sending,
       child: Scaffold(
-        backgroundColor: _background,
+        backgroundColor: const Color(0xFFDDF8FC),
         appBar: AppBar(
-          backgroundColor: _background,
+          backgroundColor: const Color(0xFFDDF8FC),
+          surfaceTintColor: Colors.transparent,
+          leading: Padding(
+            padding: const EdgeInsets.all(8),
+            child: IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF008F9A),
+                padding: EdgeInsets.zero,
+              ),
+              onPressed: _sending ? null : () => Navigator.pop(context),
+              icon: const Icon(Icons.arrow_back, size: 21),
+            ),
+          ),
           title: CaptainText(
             pinnedOrder == null ? 'Raise a Ticket' : 'Report an issue',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111B30),
+            ),
           ),
         ),
         body: SafeArea(
@@ -962,137 +1022,265 @@ class _TicketFormState extends State<_TicketForm> {
                 child: ListView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.only(bottom: 6),
                   children: [
-                    if (pinnedOrder == null) ...[
-                      DropdownButtonFormField<String>(
-                        initialValue: _category,
-                        isExpanded: true,
-                        validator: mandatory,
-                        decoration: InputDecoration(
-                          labelText: context.tr('Issue category'),
-                        ),
-                        items: [
-                          for (final entry in _categories.entries)
-                            DropdownMenuItem(
-                              value: entry.key,
-                              child: CaptainText(entry.value),
-                            ),
-                        ],
-                        onChanged: _sending
-                            ? null
-                            : (value) => setState(() {
-                                _category = value;
-                                _orderError = null;
-                              }),
-                      ),
-                      if (_category == 'orders') ...[
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          enabled: !_sending,
-                          controller: _relatedOrder,
-                          onChanged: (_) {
-                            if (_orderError != null) {
-                              setState(() => _orderError = null);
-                            }
-                          },
-                          decoration: InputDecoration(
-                            labelText: context.tr(
-                              'Related order ID (optional)',
-                            ),
-                            errorText: _orderError == null
-                                ? null
-                                : context.tr(_orderError!),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        enabled: !_sending,
-                        controller: _subject,
-                        validator: mandatory,
-                        maxLength: 120,
-                        decoration: InputDecoration(
-                          labelText: context.tr('Subject'),
-                        ),
-                      ),
-                    ] else ...[
-                      CaptainText('Order {id}', values: {'id': pinnedOrder}),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        isExpanded: true,
-                        validator: mandatory,
-                        decoration: InputDecoration(
-                          labelText: context.tr('Issue'),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'Pickup location closed',
-                            child: CaptainText('Pickup location closed'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Customer unreachable',
-                            child: CaptainText('Customer unreachable'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'Other delivery issue',
-                            child: CaptainText('Other delivery issue'),
-                          ),
-                        ],
-                        onChanged: _sending
-                            ? null
-                            : (value) => setState(() => _reason = value),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      enabled: !_sending,
-                      controller: _message,
-                      validator: pinnedOrder == null ? mandatory : null,
-                      maxLength: pinnedOrder == null ? 2000 : 1900,
-                      minLines: 4,
-                      maxLines: 8,
-                      decoration: InputDecoration(
-                        labelText: context.tr(
-                          pinnedOrder == null
-                              ? 'Describe the issue'
-                              : 'Additional details (optional)',
+                    const ExcludeSemantics(
+                      child: SizedBox(
+                        height: 130,
+                        child: Image(
+                          image: AssetImage('assets/images/ticket_rider.png'),
+                          fit: BoxFit.contain,
+                          alignment: Alignment.bottomCenter,
                         ),
                       ),
                     ),
-                    if (_error != null)
-                      if (_api.enabled &&
-                          _errorKind(_error!) !=
-                              CaptainErrorKind.applicationCrash)
-                        _SupportError(error: _error!, onRetry: _submit)
-                      else
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Text(
-                            _error is CaptainApiException
-                                ? '$_error'
-                                : context.tr('Something went wrong'),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(14, 16, 14, 20),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(26),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0xFFFBFEFF), Color(0xFFF4FCFF)],
                         ),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _sending ? null : _submit,
-                      style: _primaryButton,
-                      child: _sending
-                          ? const SizedBox.square(
-                              dimension: 22,
-                              child: BikeLoader(
-                                semanticsLabel: 'Submitting ticket',
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const CircleAvatar(
+                                radius: 23,
+                                backgroundColor: Color(0xFFD2F7FA),
+                                child: Icon(
+                                  Icons.confirmation_number_outlined,
+                                  color: Color(0xFF009DA7),
+                                  size: 29,
+                                ),
                               ),
-                            )
-                          : const CaptainText('Submit Ticket'),
-                    ),
-                    TextButton(
-                      onPressed: _sending ? null : () => Navigator.pop(context),
-                      child: const CaptainText('Cancel'),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    CaptainText(
+                                      pinnedOrder == null
+                                          ? 'Raise a Ticket'
+                                          : 'Report an issue',
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF152039),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    const CaptainText(
+                                      'Tell us about the issue you’re facing.',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: Color(0xFF52617C),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          if (pinnedOrder == null) ...[
+                            label('Issue Category'),
+                            DropdownButtonFormField<String>(
+                              initialValue: _category,
+                              isExpanded: true,
+                              validator: mandatory,
+                              decoration: field(
+                                'Select issue category',
+                                Icons.grid_view_rounded,
+                              ),
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down,
+                                color: Color(0xFF152039),
+                              ),
+                              items: [
+                                for (final entry in _categories.entries)
+                                  DropdownMenuItem(
+                                    value: entry.key,
+                                    child: CaptainText(entry.value),
+                                  ),
+                              ],
+                              onChanged: _sending
+                                  ? null
+                                  : (value) => setState(() {
+                                      _category = value;
+                                      _orderError = null;
+                                    }),
+                            ),
+                            if (_category == 'orders') ...[
+                              const SizedBox(height: 14),
+                              TextFormField(
+                                enabled: !_sending,
+                                controller: _relatedOrder,
+                                onChanged: (_) {
+                                  if (_orderError != null) {
+                                    setState(() => _orderError = null);
+                                  }
+                                },
+                                decoration: InputDecoration(
+                                  labelText: context.tr(
+                                    'Related order ID (optional)',
+                                  ),
+                                  errorText: _orderError == null
+                                      ? null
+                                      : context.tr(_orderError!),
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+                            label('Subject'),
+                            TextFormField(
+                              enabled: !_sending,
+                              controller: _subject,
+                              validator: mandatory,
+                              maxLength: 120,
+                              decoration: field(
+                                'Enter a short subject',
+                                Icons.edit_outlined,
+                              ),
+                            ),
+                          ] else ...[
+                            CaptainText(
+                              'Order {id}',
+                              values: {'id': pinnedOrder},
+                            ),
+                            const SizedBox(height: 12),
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              validator: mandatory,
+                              decoration: InputDecoration(
+                                labelText: context.tr('Issue'),
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'Pickup location closed',
+                                  child: CaptainText('Pickup location closed'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Customer unreachable',
+                                  child: CaptainText('Customer unreachable'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'Other delivery issue',
+                                  child: CaptainText('Other delivery issue'),
+                                ),
+                              ],
+                              onChanged: _sending
+                                  ? null
+                                  : (value) => setState(() => _reason = value),
+                            ),
+                          ],
+                          const SizedBox(height: 14),
+                          label(
+                            pinnedOrder == null
+                                ? 'Describe the Issue'
+                                : 'Additional details (optional)',
+                            required: pinnedOrder == null,
+                          ),
+                          TextFormField(
+                            enabled: !_sending,
+                            controller: _message,
+                            validator: pinnedOrder == null ? mandatory : null,
+                            maxLength: pinnedOrder == null ? 2000 : 1900,
+                            minLines: 4,
+                            maxLines: 8,
+                            decoration:
+                                field(
+                                  'Provide a detailed description of the issue...',
+                                  Icons.article_outlined,
+                                ).copyWith(
+                                  prefixIconConstraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 30,
+                                  ),
+                                ),
+                          ),
+                          if (_error != null)
+                            if (_api.enabled &&
+                                _errorKind(_error!) !=
+                                    CaptainErrorKind.applicationCrash)
+                              _SupportError(error: _error!, onRetry: _submit)
+                            else
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: Text(
+                                  _error is CaptainApiException
+                                      ? '$_error'
+                                      : context.tr('Something went wrong'),
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                          const SizedBox(height: 12),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(26),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFF00C3C9), Color(0xFF008D94)],
+                              ),
+                            ),
+                            child: FilledButton(
+                              onPressed: _sending ? null : _submit,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size.fromHeight(46),
+                                textStyle: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              child: _sending
+                                  ? const SizedBox.square(
+                                      dimension: 22,
+                                      child: BikeLoader(
+                                        semanticsLabel: 'Submitting ticket',
+                                      ),
+                                    )
+                                  : const Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(Icons.send_rounded, size: 22),
+                                        SizedBox(width: 10),
+                                        CaptainText('Submit Ticket'),
+                                      ],
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 11),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF00A1A9),
+                              minimumSize: const Size.fromHeight(43),
+                              side: const BorderSide(
+                                color: Color(0xFF00B7BF),
+                                width: 1.3,
+                              ),
+                              textStyle: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            onPressed: _sending
+                                ? null
+                                : () => Navigator.pop(context),
+                            child: const CaptainText('Cancel'),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

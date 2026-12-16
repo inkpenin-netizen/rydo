@@ -192,10 +192,10 @@ class CaptainApi {
         : const Duration(seconds: 15);
     final client = http.Client();
     try {
-      final result = await client
-          .send(response)
-          .timeout(timeout);
-      final decoded = jsonDecode(await result.stream.bytesToString().timeout(timeout));
+      final result = await client.send(response).timeout(timeout);
+      final decoded = jsonDecode(
+        await result.stream.bytesToString().timeout(timeout),
+      );
       if (result.statusCode >= 400) {
         if (result.statusCode == 401) {
           await clearSession();
@@ -281,6 +281,24 @@ class CaptainApi {
   }
 
   Future<void> setAvailability(bool online) async {
+    if (!online) {
+      final orders = await orderHistory();
+      if (orders.whereType<Map>().any(
+        (order) =>
+            const {
+              'accepted',
+              'at_pickup',
+              'picked_up',
+              'at_delivery',
+              'return_requested',
+            }.contains(order['status']) ||
+            (order['status'] == 'failed' && order['returnRequired'] == true),
+      )) {
+        throw const CaptainApiException(
+          'Complete or resolve your active delivery before going offline.',
+        );
+      }
+    }
     if (online) await requireLocationAccess(requestPermission: true);
     if (online) await syncDispatchLocation(force: true, goingOnline: true);
     await request('PATCH', '/captain/availability', {'online': online});
@@ -293,6 +311,12 @@ class CaptainApi {
 
   Future<Map<String, dynamic>?> wallet() async =>
       (await request('GET', '/wallet')) as Map<String, dynamic>?;
+
+  Future<void> saveGpayNumber(String number) async =>
+      request('PUT', '/wallet/gpay', {'gpayNumber': number});
+
+  Future<void> requestWithdrawal() async =>
+      request('POST', '/wallet/withdrawals', {});
 
   Future<List<dynamic>> notifications() async =>
       (await request('GET', '/notifications')) as List<dynamic>? ?? [];
@@ -417,8 +441,13 @@ class CaptainApi {
     if (!enabled || currentOrderId != null || token == null) return;
     final orders = await orderHistory();
     for (final order in orders.whereType<Map>()) {
-      if (const {'accepted', 'at_pickup', 'picked_up', 'at_delivery', 'return_requested'}
-          .contains(order['status'])) {
+      if (const {
+        'accepted',
+        'at_pickup',
+        'picked_up',
+        'at_delivery',
+        'return_requested',
+      }.contains(order['status'])) {
         currentOrderId = order['id'] as String?;
         return;
       }
@@ -428,7 +457,9 @@ class CaptainApi {
   Future<void> orderAction(String action, [Map<String, dynamic>? data]) async {
     await _restoreActiveOrderId();
     if (enabled && currentOrderId == null) {
-      throw const CaptainApiException('No active delivery found. Return to Orders and reopen the delivery.');
+      throw const CaptainApiException(
+        'No active delivery found. Return to Orders and reopen the delivery.',
+      );
     }
     await request(
       'POST',

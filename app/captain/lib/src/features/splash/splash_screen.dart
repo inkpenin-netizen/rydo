@@ -138,7 +138,7 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF042B46),
+    backgroundColor: Colors.white,
     body: Stack(
       fit: StackFit.expand,
       children: [
@@ -152,20 +152,25 @@ class _SplashScreenState extends State<SplashScreen>
             ),
           )
         else
-          const Center(child: BikeLoader(color: Colors.white)),
-        Positioned(
-          top: 0,
+          const Center(child: BikeLoader(color: Color(0xFF00AEB7))),
+        const Positioned(
+          bottom: 24,
+          left: 0,
           right: 0,
           child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextButton(
-                onPressed: _continue,
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.black54,
-                  foregroundColor: Colors.white,
+            child: Center(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.all(Radius.circular(24)),
                 ),
-                child: const CaptainText('Skip'),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  child: CaptainText(
+                    'Loading...',
+                    style: TextStyle(color: Color(0xFF006F7B), fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
               ),
             ),
           ),
