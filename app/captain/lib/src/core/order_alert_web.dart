@@ -9,5 +9,10 @@ external void _play();
 external void _decision(bool accepted);
 
 void prepareOrderAlert() => _prepare();
+Future<String> testOrderAlert() async {
+  _prepare();
+  _play();
+  return 'Order alert tested.';
+}
 void playOrderAlert() => _play();
 void playOrderDecision(bool accepted) => _decision(accepted);

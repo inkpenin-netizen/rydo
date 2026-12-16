@@ -187,12 +187,15 @@ class CaptainApi {
       response.headers['content-type'] = 'application/json';
       response.body = jsonEncode(data);
     }
+    final timeout = data?['photo'] is String
+        ? const Duration(seconds: 60)
+        : const Duration(seconds: 15);
     final client = http.Client();
     try {
       final result = await client
           .send(response)
-          .timeout(const Duration(seconds: 15));
-      final decoded = jsonDecode(await result.stream.bytesToString());
+          .timeout(timeout);
+      final decoded = jsonDecode(await result.stream.bytesToString().timeout(timeout));
       if (result.statusCode >= 400) {
         if (result.statusCode == 401) {
           await clearSession();
@@ -211,8 +214,10 @@ class CaptainApi {
         isNetwork: true,
       );
     } on TimeoutException catch (_) {
-      throw const CaptainApiException(
-        'The connection timed out.',
+      throw CaptainApiException(
+        data?['photo'] is String
+            ? 'Photo upload timed out. Check your connection, then retry.'
+            : 'The connection timed out.',
         isNetwork: true,
       );
     } finally {
@@ -402,14 +407,28 @@ class CaptainApi {
       (await request('POST', '/dev/orders', {})) as Map<String, dynamic>?;
 
   Future<Map<String, dynamic>?> loadCurrentOrder() async {
+    await _restoreActiveOrderId();
     if (currentOrderId == null) return null;
     return (await request('GET', '/orders/$currentOrderId'))
         as Map<String, dynamic>?;
   }
 
+  Future<void> _restoreActiveOrderId() async {
+    if (!enabled || currentOrderId != null || token == null) return;
+    final orders = await orderHistory();
+    for (final order in orders.whereType<Map>()) {
+      if (const {'accepted', 'at_pickup', 'picked_up', 'at_delivery', 'return_requested'}
+          .contains(order['status'])) {
+        currentOrderId = order['id'] as String?;
+        return;
+      }
+    }
+  }
+
   Future<void> orderAction(String action, [Map<String, dynamic>? data]) async {
+    await _restoreActiveOrderId();
     if (enabled && currentOrderId == null) {
-      throw StateError('Select an order before continuing');
+      throw const CaptainApiException('No active delivery found. Return to Orders and reopen the delivery.');
     }
     await request(
       'POST',

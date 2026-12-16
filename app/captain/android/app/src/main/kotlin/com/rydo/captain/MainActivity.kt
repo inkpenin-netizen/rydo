@@ -23,8 +23,9 @@ class MainActivity : FlutterActivity() {
                     return@setMethodCallHandler
                 }
                 try {
+                    val audio = getSystemService(AUDIO_SERVICE) as AudioManager
                     if (orderTone == null) orderTone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 100)
-                    orderTone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 650)
+                    val toneStarted = orderTone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 650) == true
                     val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
                     if (vibrator.hasVibrator()) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -34,7 +35,11 @@ class MainActivity : FlutterActivity() {
                             vibrator.vibrate(longArrayOf(0, 220, 140, 320), -1)
                         }
                     }
-                    result.success(null)
+                    result.success(mapOf(
+                        "toneStarted" to toneStarted,
+                        "notificationVolume" to audio.getStreamVolume(AudioManager.STREAM_NOTIFICATION),
+                        "vibratorAvailable" to vibrator.hasVibrator()
+                    ))
                 } catch (error: Exception) {
                     result.error("ORDER_ALERT_FAILED", error.message, null)
                 }

@@ -35,6 +35,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   Uint8List? proofPhoto;
   bool capturingPhoto = false;
   bool submittingProof = false;
+  String? proofError;
   Future<void> captureProofPhoto() async {
     if (capturingPhoto || submittingProof) return;
     setState(() => capturingPhoto = true);
@@ -68,6 +69,7 @@ class _ModuleScreenState extends State<ModuleScreen> {
   ) async {
     if (submittingProof) return;
     if (proofPhoto == null || capturingPhoto) {
+      setState(() => proofError = 'Take a package photo before confirming.');
       message('Take a product photo before confirming.');
       return;
     }
@@ -75,13 +77,21 @@ class _ModuleScreenState extends State<ModuleScreen> {
       message('Confirm that the package seal is intact.');
       return;
     }
-    setState(() => submittingProof = true);
+    setState(() {
+      submittingProof = true;
+      proofError = null;
+    });
     try {
       await runApi(() async {
-        await api.orderAction(action, {
-          ...data,
-          'photo': 'data:image/jpeg;base64,${base64Encode(proofPhoto!)}',
-        });
+        try {
+          await api.orderAction(action, {
+            ...data,
+            'photo': 'data:image/jpeg;base64,${base64Encode(proofPhoto!)}',
+          });
+        } catch (error) {
+          if (mounted) setState(() => proofError = error.toString());
+          rethrow;
+        }
         if (!mounted) return;
         setState(() => proofPhoto = null);
         go(next);
@@ -733,7 +743,9 @@ class _ModuleScreenState extends State<ModuleScreen> {
           Icons.inbox_outlined,
         ),
       if (api.enabled && api.token != null)
-        _outline('Enable order sound', prepareOrderAlert),
+        _outline('Test order sound and vibration', () async {
+          message(await testOrderAlert());
+        }),
       if (api.enabled && api.token != null)
         _outline(
           'Create test order',
@@ -902,6 +914,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
           'proofType': 'photo',
         }),
       ),
+      if (submittingProof) const LinearProgressIndicator(),
+      if (proofError != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: CaptainText(proofError!, style: const TextStyle(color: Colors.red)),
+        ),
       _outline('Unable to Deliver', () => go('failed_delivery')),
     ],
     'delivery_success' => [
