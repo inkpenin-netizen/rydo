@@ -25,6 +25,8 @@ class _OrderOfferHostState extends State<OrderOfferHost>
   Map<String, dynamic>? offer;
   bool polling = false, accepting = false, foreground = true;
   String? error;
+  String? offerSession;
+  final minimizedOrders = <String>{};
   String? soundingOffer;
   @override
   void initState() {
@@ -53,6 +55,10 @@ class _OrderOfferHostState extends State<OrderOfferHost>
 
   Future<void> poll({bool refreshLocation = false}) async {
     if (!mounted || polling || accepting || !foreground) return;
+    if (offerSession != api.token) {
+      offerSession = api.token;
+      minimizedOrders.clear();
+    }
     if (!api.enabled || api.token == null) {
       silence();
       if (offer != null) setState(() => offer = null);
@@ -69,7 +75,10 @@ class _OrderOfferHostState extends State<OrderOfferHost>
             DateTime.tryParse('${o['expiresAt']}')?.isAfter(DateTime.now()) ==
             true,
       );
-      final next = valid.firstOrNull;
+      // Minimizing silences only this popup, not the shared available orders.
+      final next = valid
+          .where((o) => !minimizedOrders.contains(o['id']))
+          .firstOrNull;
       setState(() {
         if (offer?['id'] != next?['id']) {
           error = null;
@@ -88,6 +97,7 @@ class _OrderOfferHostState extends State<OrderOfferHost>
         );
       }
     } catch (_) {
+      // Do not leave a stale, unverified offer actionable after a network failure.
       silence();
       if (mounted) setState(() => offer = null);
     } finally {
@@ -156,8 +166,15 @@ class _OrderOfferHostState extends State<OrderOfferHost>
                   onAccept: accept,
                   onReject: () {
                     if (accepting) return;
+                    final id = offer!['id'] as String;
                     silence();
-                    api.rejectOrder(offer!['id'] as String);
+                    api.rejectOrder(id);
+                    setState(() => offer = null);
+                  },
+                  onMinimize: () {
+                    if (accepting) return;
+                    silence();
+                    minimizedOrders.add(offer!['id'] as String);
                     setState(() => offer = null);
                   },
                 ),

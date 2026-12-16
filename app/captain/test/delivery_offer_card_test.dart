@@ -11,6 +11,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       var accepted = 0;
+      var minimized = 0;
       var rejected = 0;
       await tester.pumpWidget(
         MaterialApp(
@@ -29,6 +30,7 @@ void main() {
                   'customer': {'area': 'Erode'},
                 },
                 onAccept: () => accepted++,
+                onMinimize: () => minimized++,
                 onReject: () => rejected++,
               ),
             ),
@@ -44,6 +46,8 @@ void main() {
       await tester.drag(slider, const Offset(260, 0));
       await tester.pump();
       expect(accepted, 1);
+      await tester.tap(find.text('Minimize'));
+      expect(minimized, 1);
       await tester.tap(find.text('Cancel'));
       expect(rejected, 1);
       await tester.pumpWidget(const SizedBox());

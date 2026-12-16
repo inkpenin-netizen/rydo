@@ -7,12 +7,13 @@ class DeliveryOfferCard extends StatefulWidget {
     super.key,
     required this.order,
     required this.onAccept,
+    required this.onMinimize,
     required this.onReject,
     this.accepting = false,
     this.error,
   });
   final Map<String, dynamic> order;
-  final VoidCallback onAccept, onReject;
+  final VoidCallback onAccept, onMinimize, onReject;
   final bool accepting;
   final String? error;
   @override
@@ -21,7 +22,7 @@ class DeliveryOfferCard extends StatefulWidget {
 
 class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
   Timer? _ticker;
-  double _slide = 0, _cancelDrag = 0;
+  double _slide = 0, _minimizeDrag = 0;
   static const ink = Color(0xFF080E29);
   @override
   void initState() {
@@ -41,8 +42,9 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
   void didUpdateWidget(covariant DeliveryOfferCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.order['id'] != widget.order['id'] ||
-        (oldWidget.accepting && !widget.accepting))
+        (oldWidget.accepting && !widget.accepting)) {
       _slide = 0;
+    }
   }
 
   int get _seconds =>
@@ -347,7 +349,6 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
                                 }
                               },
                         child: Container(
-                          width: box.maxWidth,
                           height: 56,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(32),
@@ -374,13 +375,13 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
                               Padding(
                                 padding: const EdgeInsets.only(
                                   left: 62,
-                                  right: 44,
+                                  right: 30,
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
                                     widget.accepting
-                                        ? 'Accepting order…'
+                                        ? 'Accepting…'
                                         : seconds == 0
                                         ? 'Offer expired'
                                         : 'Swipe to Accept Order',
@@ -401,7 +402,7 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
                                 ),
                               ),
                               Positioned(
-                                left: widget.accepting ? 2 : 2 + _slide * travel,
+                                left: 2 + _slide * travel,
                                 child: Container(
                                   width: 58,
                                   height: 46,
@@ -416,7 +417,12 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
                                     ],
                                   ),
                                   child: widget.accepting
-                                      ? const _DeliveryLoadingIcon()
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(13),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
                                       : const Icon(
                                           Icons.keyboard_double_arrow_right,
                                           color: Color(0xFF00A32E),
@@ -441,44 +447,64 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
                     style: const TextStyle(color: Colors.red, fontSize: 13),
                   ),
                 ),
-              GestureDetector(
-                onHorizontalDragStart: (_) => _cancelDrag = 0,
-                onHorizontalDragUpdate: (d) => _cancelDrag += d.delta.dx,
-                onHorizontalDragEnd: (_) {
-                  if (_cancelDrag < -45 && !widget.accepting) widget.onReject();
-                },
-                child: TextButton(
-                  onPressed: widget.accepting ? null : widget.onReject,
-                  child: const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.keyboard_double_arrow_left,
-                          size: 21,
-                          color: Color(0xFF525D76),
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          'Swipe Left to ',
-                          style: TextStyle(
-                            color: Color(0xFF525D76),
-                            fontSize: 12,
-                          ),
-                        ),
-                        Text(
-                          'Cancel',
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  TextButton(
+                    onPressed: widget.accepting ? null : widget.onReject,
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(
+                        color: Colors.red,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
+                  Expanded(
+                    child: GestureDetector(
+                      onHorizontalDragStart: (_) => _minimizeDrag = 0,
+                      onHorizontalDragUpdate: (d) =>
+                          _minimizeDrag += d.delta.dx,
+                      onHorizontalDragEnd: (_) {
+                        if (_minimizeDrag < -45 && !widget.accepting) {
+                          widget.onMinimize();
+                        }
+                      },
+                      child: TextButton(
+                        onPressed: widget.accepting ? null : widget.onMinimize,
+                        child: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.keyboard_double_arrow_left,
+                                size: 21,
+                                color: Color(0xFF525D76),
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Swipe Left to ',
+                                style: TextStyle(
+                                  color: Color(0xFF525D76),
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                'Minimize',
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -486,52 +512,6 @@ class _DeliveryOfferCardState extends State<DeliveryOfferCard> {
       ),
     );
   }
-}
-
-class _DeliveryLoadingIcon extends StatefulWidget {
-  const _DeliveryLoadingIcon();
-
-  @override
-  State<_DeliveryLoadingIcon> createState() => _DeliveryLoadingIconState();
-}
-
-class _DeliveryLoadingIconState extends State<_DeliveryLoadingIcon>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 650),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _motion.stop();
-      _motion.value = 0;
-    } else {
-      _motion.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _motion.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Accepting order',
-    liveRegion: true,
-    child: AnimatedBuilder(
-      animation: _motion,
-      builder: (context, child) => Transform.translate(
-        offset: Offset(0, -4 * Curves.easeInOut.transform(_motion.value)),
-        child: child,
-      ),
-      child: const Icon(Icons.delivery_dining, color: Color(0xFF00A32E), size: 30),
-    ),
-  );
 }
 
 class _ParcelPainter extends CustomPainter {
