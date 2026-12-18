@@ -552,10 +552,18 @@ class _ModuleScreenState extends State<ModuleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.id == 'pickup_navigation') {
+    if (widget.id == 'pickup_navigation' ||
+        widget.id == 'delivery_navigation') {
+      final pickup = widget.id == 'pickup_navigation';
       return PickupNavigationView(
-        destination: activeOrder?['store'] as Map<String, dynamic>?,
-        onArrived: () => advance('at_pickup', 'pickup_verification'),
+        orderId: '${activeOrder?['id'] ?? ''}',
+        pickup: pickup,
+        destination:
+            activeOrder?[pickup ? 'store' : 'customer']
+                as Map<String, dynamic>?,
+        onArrived: () => pickup
+            ? advance('at_pickup', 'pickup_verification')
+            : advance('at_delivery', 'delivery_verification'),
         onModules: () => _showModules(context),
       );
     }

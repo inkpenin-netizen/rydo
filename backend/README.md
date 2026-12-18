@@ -144,6 +144,33 @@ Dependency audits currently report zero vulnerabilities in both new projects. Co
 
 ## Captain splash video
 
+## UrPharmacy partner setup
+
+Run `npm run setup:partner` once in `backend` to append local test/live API keys,
+webhook signing secrets, a photo-link secret, and the public URL to the ignored
+`.env`. This does not configure Render. Run `npm run check:partner` for a
+non-secret readiness report. Copy the required values into the Render API and
+delivery worker environments through the hosting platform's secret settings;
+keep test and live values distinct. Share only the corresponding API key and
+webhook signing secret with UrPharmacy through a secure channel.
+
+Run `npm run verify:partner-webhook` to start a temporary local receiver and
+verify signed assignment, pickup, delivery, failure, cancellation and retry
+messages. It prints the synthetic received payloads with link values hidden.
+This checks our sender and receiver contract without contacting
+UrPharmacy. Their actual HTTPS webhook URL is still needed for a partner
+end-to-end test.
+
+UrPharmacy must provide separate test and live HTTPS webhook URLs. Set
+`URPHARMACY_TEST_WEBHOOK_URL` before test end-to-end verification. Run one
+dedicated `npm run worker:delivery` process with the same database and partner
+settings as the API. It retries missed webhooks and expires unassigned orders.
+Do not start another copy of this worker; it takes a PostgreSQL advisory lock.
+For live, enable tax-inclusive live pricing in App deliveries, provide an HTTPS
+OSRM service or a server-side Google Maps key with Routes API enabled, set the
+live webhook URL, verify the test flow, then set `URPHARMACY_LIVE_ENABLED=true`.
+The handoff contract is in `../URPHARMACY_PARTNER_API_HANDOFF.md`.
+
 ## Captain pickup radius
 
 Apply migrations and regenerate Prisma before deploying the updated API:

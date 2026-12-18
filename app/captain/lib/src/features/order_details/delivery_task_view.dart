@@ -1,7 +1,6 @@
 import 'package:captain/src/core/widgets/bike_loader.dart';
 import 'package:flutter/material.dart';
 import '../../core/captain_locale.dart';
-import '../../core/google_maps_navigation.dart';
 import '../../core/phone_call.dart';
 
 const _navy = Color(0xFF112951);
@@ -48,7 +47,11 @@ class DeliveryTaskView extends StatelessWidget {
     'return_requested' => 'Return Requested',
     _ => 'Pickup Pending',
   };
-  String get _distance => '${order?['deliveryKm'] ?? '—'} km';
+  String get _distance {
+    final km = order?['deliveryKm'] ?? order?['deliveryRouteKm'];
+    if (km is! num) return '— km';
+    return '${km.toStringAsFixed(2)} km';
+  }
   String get _eta => order?['estimatedMinutes'] != null
       ? '${order!['estimatedMinutes']} min'
       : demo
@@ -72,33 +75,6 @@ class DeliveryTaskView extends StatelessWidget {
     }
     if (!await openPhoneDialer(phone) && context.mounted) {
       _message(context, 'Could not open the phone dialer on this device.');
-    }
-  }
-
-  Future<void> _maps(
-    BuildContext context,
-    Map<String, dynamic>? destination,
-    bool pickup,
-  ) async {
-    if (googleMapsDirections(destination, allowPlaceSearch: pickup) == null) {
-      _message(
-        context,
-        'An exact address or coordinates are needed for navigation.',
-      );
-      return;
-    }
-    try {
-      if (!await openGoogleMapsDirections(
-            destination,
-            allowPlaceSearch: pickup,
-          ) &&
-          context.mounted) {
-        _message(context, 'Could not open Google Maps on this device.');
-      }
-    } catch (_) {
-      if (context.mounted) {
-        _message(context, 'Could not open Google Maps on this device.');
-      }
     }
   }
 
@@ -569,12 +545,9 @@ class DeliveryTaskView extends StatelessWidget {
       subtitle: CaptainText(
         _pickedUp ? 'Deliver to Customer' : 'Pickup from Medical Shop',
       ),
-      trailing: const Icon(Icons.open_in_new, color: _blue),
-      onTap: () => _maps(
-        context,
-        _destination(_pickedUp ? 'customer' : 'store'),
-        !_pickedUp,
-      ),
+      trailing: const Icon(Icons.route, color: _blue),
+      onTap: () =>
+          navigate(_pickedUp ? 'delivery_navigation' : 'pickup_navigation'),
     ),
   );
   Widget _stop(BuildContext context, bool pickup) {
@@ -641,7 +614,7 @@ class DeliveryTaskView extends StatelessWidget {
           'View location',
           Icons.near_me,
           true,
-          () => _maps(context, destination, pickup),
+          () => navigate(pickup ? 'pickup_navigation' : 'delivery_navigation'),
         ),
       ],
     );

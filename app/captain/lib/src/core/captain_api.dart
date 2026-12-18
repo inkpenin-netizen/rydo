@@ -441,6 +441,20 @@ class CaptainApi {
         as Map<String, dynamic>?;
   }
 
+  Future<Map<String, dynamic>> drivingRoute(
+    String orderId, {
+    bool pickup = true,
+  }) async {
+    await syncDispatchLocation(force: true);
+    return Map<String, dynamic>.from(
+      await request(
+            'GET',
+            '/orders/$orderId/route?stop=${pickup ? 'pickup' : 'delivery'}',
+          )
+          as Map,
+    );
+  }
+
   Future<void> _restoreActiveOrderId() async {
     if (!enabled || currentOrderId != null || token == null) return;
     final orders = await orderHistory();

@@ -1,6 +1,7 @@
 import type { DeliveryPricing } from '@prisma/client';
 import { HttpError } from '../errors.js';
 import { numeric, type Environment } from './config.js';
+import { drivingRoute } from './navigation-route.js';
 type Point = { latitude: number; longitude: number };
 export function straightDistance(a: Point, b: Point) {
   const rad = Math.PI / 180;
@@ -31,6 +32,11 @@ export async function priceRoute(environment: Environment, pickup: Point, dropof
       if (!route || !Number.isFinite(route.distance) || !Number.isFinite(route.duration) || route.distance < 0 || route.duration < 0) throw new Error('Invalid route');
       distanceMeters = Math.ceil(route.distance); durationSeconds = Math.ceil(route.duration); distanceSource = 'road_route';
     } catch { throw new HttpError(503, 'Routing service unavailable; retry the quote'); }
+  } else if (process.env.GOOGLE_MAPS_API_KEY) {
+    const route = await drivingRoute(pickup, dropoff);
+    distanceMeters = Math.ceil(route.distanceMeters);
+    durationSeconds = Math.ceil(route.durationSeconds);
+    distanceSource = 'road_route';
   } else throw new HttpError(503, 'Configure road routing before live quotes');
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   const night = hour >= 22 || hour < 6;
