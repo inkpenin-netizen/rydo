@@ -6,6 +6,7 @@ import 'package:captain/src/core/captain_tabs.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -16,11 +17,17 @@ void main() {
   final api = CaptainApi.instance;
   http.Response response(Object body, [int status = 200]) =>
       http.Response(jsonEncode(body), status);
-  final save = find.ancestor(of: find.text('Save Profile'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
+  final save = find.ancestor(
+    of: find.text('Save Profile'),
+    matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+  );
   Finder field(String label) => find.widgetWithText(TextFormField, label);
   Finder tab(CaptainTab tab) => find.byKey(ValueKey(tab));
 
-  setUp(() => api.token = null);
+  setUp(() {
+    api.token = null;
+    FlutterSecureStorage.setMockInitialValues({});
+  });
   tearDown(() => api.token = null);
 
   testWidgets(
@@ -85,7 +92,10 @@ void main() {
         await tester.tap(save);
         await tester.pump();
         expect(writes.length, 1);
-        final progress = find.ancestor(of: find.text('Saving profile…'), matching: find.byWidgetPredicate((widget) => widget is FilledButton));
+        final progress = find.ancestor(
+          of: find.text('Saving profile…'),
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        );
         expect(tester.widget<FilledButton>(progress).onPressed, isNull);
         firstWrite.complete(response({'error': 'Unavailable'}, 503));
         await tester.pumpAndSettle();

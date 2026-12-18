@@ -87,9 +87,13 @@ export function captainRoutes(
       secret,
       req,
     );
+    if (object(owner(req).settings).testOnly === true && environment !== 'test') {
+      throw new HttpError(403, 'This account is for the test environment only.');
+    }
     next();
   });
   r.use((req, _res, next) => {
+    if (environment === 'test' && object(owner(req).settings).testOnly === true) return next();
     if (object(owner(req).kyc).status === "approved") return next();
     if (/^\/(?:captain\/(?:me|kyc|documents|vehicle|settings)(?:\/|$)|auth\/logout$|support(?:\/|$)|notifications(?:\/|$))/.test(req.path)) return next();
     next(new HttpError(403, "Your rider application is awaiting admin approval"));

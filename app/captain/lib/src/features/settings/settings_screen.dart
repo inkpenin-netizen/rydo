@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/captain_api.dart';
 import '../../core/captain_locale.dart';
+import '../../core/widgets/account_header.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -109,69 +110,172 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const CaptainText('Settings')),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        ListTile(
-          leading: const Icon(Icons.language),
-          title: CaptainText('Language'),
-          subtitle: Text(captainLanguages[Localizations.localeOf(context)]!),
-          onTap: () => Navigator.pushNamed(context, '/language'),
-        ),
-        SwitchListTile(
-          title: const CaptainText('Notifications'),
-          subtitle: const CaptainText('Receive optional push notifications'),
-          value: notifications,
-          onChanged: _setNotifications,
-        ),
-        const ListTile(
-          leading: Icon(Icons.map_outlined),
-          title: CaptainText('Navigation'),
-          subtitle: CaptainText('Google Maps'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.privacy_tip_outlined),
-          title: const CaptainText('Privacy policy'),
-          onTap: () => Navigator.pushNamed(context, '/privacy'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.info_outline),
-          title: const CaptainText('Disclaimer'),
-          onTap: () => Navigator.pushNamed(context, '/disclaimer'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.support_agent),
-          title: const CaptainText('Help & support'),
-          onTap: () => Navigator.pushNamed(context, '/support'),
-        ),
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: CaptainText(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        const Divider(),
-        ListTile(
-          leading: const Icon(Icons.logout),
-          title: const CaptainText('Log out'),
-          onTap: _logout,
-        ),
-        ListTile(
-          leading: const Icon(Icons.delete_forever_outlined, color: Colors.red),
-          title: const CaptainText(
-            'Delete account',
-            style: TextStyle(color: Colors.red),
-          ),
-          onTap: busy || !api.enabled || api.token == null
-              ? null
-              : _deleteAccount,
+  Widget _tile(
+    String title,
+    IconData icon, {
+    String? subtitle,
+    VoidCallback? onTap,
+    Widget? trailing,
+    bool danger = false,
+  }) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    decoration: BoxDecoration(
+      color: danger ? const Color(0xFFFFF0F3) : const Color(0xFFFCFDFF),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Colors.white, width: 1.5),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x100087A0),
+          blurRadius: 10,
+          offset: Offset(0, 4),
         ),
       ],
+    ),
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+      leading: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          color: danger ? const Color(0xFFFFDFE5) : const Color(0xFFE1F9FC),
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Icon(
+          icon,
+          color: danger ? Colors.red : const Color(0xFF008994),
+          size: 28,
+        ),
+      ),
+      title: CaptainText(
+        title,
+        style: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          color: danger ? Colors.red : const Color(0xFF101828),
+        ),
+      ),
+      subtitle: subtitle == null
+          ? null
+          : CaptainText(
+              subtitle,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF4B6080)),
+            ),
+      trailing:
+          trailing ??
+          Icon(
+            Icons.chevron_right,
+            color: danger ? Colors.red : const Color(0xFF4B6080),
+          ),
+      onTap: busy ? null : onTap,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF0FAFD),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 550),
+        child: Stack(
+          children: [
+            const Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 160,
+              child: AccountHeader(settings: true),
+            ),
+            SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const BackButton(color: Color(0xFF008C99)),
+                      ),
+                      const SizedBox(width: 18),
+                      const CaptainText(
+                        'Settings',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 42),
+                  _tile(
+                    'Language',
+                    Icons.language,
+                    subtitle:
+                        captainLanguages[Localizations.localeOf(context)]!,
+                    onTap: () => Navigator.pushNamed(context, '/language'),
+                  ),
+                  _tile(
+                    'Notifications',
+                    Icons.notifications_none_rounded,
+                    subtitle: 'Receive optional push notifications',
+                    trailing: Switch(
+                      value: notifications,
+                      activeTrackColor: const Color(0xFF00AFBA),
+                      activeThumbColor: Colors.white,
+                      onChanged: busy ? null : _setNotifications,
+                    ),
+                  ),
+                  _tile(
+                    'Navigation',
+                    Icons.map_outlined,
+                    subtitle: 'Google Maps',
+                    trailing: const SizedBox.shrink(),
+                  ),
+                  _tile(
+                    'Privacy policy',
+                    Icons.verified_user_outlined,
+                    onTap: () => Navigator.pushNamed(context, '/privacy'),
+                  ),
+                  _tile(
+                    'Disclaimer',
+                    Icons.info_outline,
+                    onTap: () => Navigator.pushNamed(context, '/disclaimer'),
+                  ),
+                  _tile(
+                    'Help & support',
+                    Icons.headset_mic_outlined,
+                    onTap: () => Navigator.pushNamed(context, '/support'),
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: CaptainText(
+                        error!,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Divider(color: Color(0xFFD0E9EE)),
+                  ),
+                  _tile('Log out', Icons.logout_rounded, onTap: _logout),
+                  _tile(
+                    'Delete account',
+                    Icons.delete_outline_rounded,
+                    danger: true,
+                    onTap: !api.enabled || api.token == null
+                        ? null
+                        : _deleteAccount,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }

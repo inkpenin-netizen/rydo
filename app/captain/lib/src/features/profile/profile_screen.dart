@@ -10,9 +10,10 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../core/captain_api.dart';
 import '../../core/captain_locale.dart';
+import '../../core/widgets/account_header.dart';
 import '../errors/error_screen.dart';
 
-const _brand = Color(0xFF05A5C9);
+const _brand = Color(0xFF00ADB8);
 const _navy = Color(0xFF003B70);
 const _background = Color(0xFFF2F9FC);
 const _ink = Color(0xFF101828);
@@ -427,40 +428,62 @@ class ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                 ),
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 210,
+                  child: AccountHeader(),
+                ),
                 SafeArea(
                   bottom: widget.bottomClearance == 0,
                   child: ListView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: EdgeInsets.fromLTRB(
-                      16,
+                      10,
                       8,
-                      16,
+                      10,
                       16 + widget.bottomClearance,
                     ),
                     children: [
                       Row(
                         children: [
                           if (namedRoute && Navigator.canPop(context))
-                            const BackButton(color: _ink),
+                            const BackButton(color: Colors.white),
                           const Expanded(
                             child: CaptainText(
                               'My Profile',
                               style: TextStyle(
-                                color: _ink,
-                                fontSize: 27,
+                                color: Colors.white,
+                                fontSize: 22,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 2),
                       if (_loading)
                         const _ProfileSkeleton()
                       else ...[
-                        _avatar(),
-                        const SizedBox(height: 18),
+                        Stack(
+                          children: [
+                            _avatar(),
+                            if (MediaQuery.sizeOf(context).width > 380)
+                              const Positioned(
+                                right: 0,
+                                bottom: 0,
+                                child: ExcludeSemantics(
+                                  child: TickerMode(
+                                    enabled: false,
+                                    child: BikeLoader(size: 72, color: _brand),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
                         if (_expired || _loadError != null)
                           _errorPanel(
                             _expired
@@ -511,12 +534,26 @@ class ProfileScreenState extends State<ProfileScreen> {
         Stack(
           alignment: AlignmentDirectional.bottomEnd,
           children: [
-            CircleAvatar(
-              radius: 53,
-              backgroundColor: const Color(0xFFC1EFF7),
-              foregroundImage: photo,
-              onForegroundImageError: photo == null ? null : (_, _) {},
-              child: const Icon(Icons.person_rounded, size: 58, color: _navy),
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Color(0x20008F9B),
+                    blurRadius: 9,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: CircleAvatar(
+                radius: 40,
+                backgroundColor: const Color(0xFFC1EFF7),
+                foregroundImage: photo,
+                onForegroundImageError: photo == null ? null : (_, _) {},
+                child: const Icon(Icons.person_rounded, size: 58, color: _navy),
+              ),
             ),
             IconButton.filled(
               tooltip: context.tr('Change photo'),
@@ -533,17 +570,17 @@ class ProfileScreenState extends State<ProfileScreen> {
                         semanticsLabel: 'Updating profile photo',
                       ),
                     )
-                  : const Icon(Icons.camera_alt_outlined, size: 21),
+                  : const Icon(Icons.edit_rounded, size: 18),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 5),
         Text(
           hasName ? _saved('name') : context.tr('Rider Profile'),
           textAlign: TextAlign.center,
           style: const TextStyle(
             color: _ink,
-            fontSize: 25,
+            fontSize: 23,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -651,11 +688,18 @@ class ProfileScreenState extends State<ProfileScreen> {
     bool locked = false,
   }) => InputDecoration(
     labelText: context.tr(label),
-    prefixIcon: Icon(icon, color: _navy),
+    prefixIcon: Container(
+      margin: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFFCFD),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, color: _brand),
+    ),
     suffixIcon: locked ? const Icon(Icons.lock_outline, color: _muted) : null,
-    filled: locked,
-    fillColor: _background,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    filled: true,
+    fillColor: const Color(0xFFFCFDFF),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
     enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(12),
