@@ -35,9 +35,9 @@ test("PostgreSQL captain/admin share deliveries and serialize competing acceptan
       method, headers: { "content-type": "application/json", ...(asAdmin ? { cookie, origin } : { authorization: `Bearer ${captain.token}` }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const makeOrder = async () => {
+const makeOrder = async () => {
       const quote = await db.deliveryQuote.create({ data: { environment: "live", pickup: {}, dropoff: {}, distanceMeters: 5000, durationSeconds: 600, pickupEtaMinutes: 5, farePaise: 10000, captainFeePaise: 7250, distanceSource: "road_route", pricingVersion: 1, expiresAt: new Date(Date.now() + 600000) } });
-      return db.deliveryOrder.create({ data: { environment: "live", quoteId: quote.id, externalOrderId: randomUUID(), requestHash: randomUUID(), pickup: { name: "Pharmacy", address: "Pickup", latitude: 13, longitude: 80 }, dropoff: { name: "Customer", area: "Adyar", address: "Private address" }, trackingToken: randomUUID(), assignmentDeadline: new Date(Date.now() + 300000) } });
+      return db.deliveryOrder.create({ data: { environment: "live", quoteId: quote.id, externalOrderId: randomUUID(), requestHash: randomUUID(), pickup: { name: "Pharmacy", address: "Pickup", latitude: 13, longitude: 80 }, dropoff: { name: "Customer", area: "Adyar", address: "Private address", latitude: 13.01, longitude: 80 }, trackingToken: randomUUID(), assignmentDeadline: new Date(Date.now() + 300000) } });
     };
     const order = await makeOrder();
     const offers = await (await call("/v1/orders?status=requested")).json();
@@ -57,6 +57,7 @@ test("PostgreSQL captain/admin share deliveries and serialize competing acceptan
     assert.equal((await db.captainAccount.findUniqueOrThrow({ where: { id: winner.id } })).online, true);
     const proof = `data:image/jpeg;base64,${photo.toString("base64")}`;
     for (const [action, body] of [["at_pickup", {}], ["picked_up", { sealIntact: true, photo: proof }], ["at_delivery", {}], ["delivered", { proofType: "photo", photo: proof }]] as const) {
+      if (action === 'at_delivery') await db.captainAccount.update({ where: { id: winner.id }, data: { latitude: 13.01, locationUpdatedAt: new Date() } });
       const result = await call(`/v1/orders/${order.id}/actions/${action}`, "POST", body, winner);
       assert.equal(result.status, 200, `${action}: ${await result.text()}`);
     }

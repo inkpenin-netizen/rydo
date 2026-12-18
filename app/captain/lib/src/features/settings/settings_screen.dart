@@ -123,7 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         SwitchListTile(
           title: const CaptainText('Notifications'),
-          subtitle: const CaptainText('Save your notification preference'),
+          subtitle: const CaptainText('Receive optional push notifications'),
           value: notifications,
           onChanged: _setNotifications,
         ),

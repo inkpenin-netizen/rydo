@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'captain_location.dart';
+import 'push_notifications.dart';
 import 'session_storage_init.dart'
     if (dart.library.js_interop) 'session_storage_init_web.dart';
 
@@ -44,9 +45,11 @@ class CaptainApi {
     }
     await _sessionStorage.write(key: _sessionKey, value: value);
     token = value;
+    unawaited(PushNotifications.instance.sync());
   }
 
   Future<void> clearSession() async {
+    await PushNotifications.instance.unregister();
     token = null;
     currentOrderId = null;
     try {
@@ -61,6 +64,7 @@ class CaptainApi {
       final saved = await _sessionStorage.read(key: _sessionKey);
       if (saved == null || saved.isEmpty) return false;
       token = saved;
+      unawaited(PushNotifications.instance.sync());
       await profile();
       return token != null;
     } on CaptainApiException catch (error) {
@@ -460,6 +464,28 @@ class CaptainApi {
       throw const CaptainApiException(
         'No active delivery found. Return to Orders and reopen the delivery.',
       );
+    }
+    if (enabled &&
+        const {
+          'at_pickup',
+          'picked_up',
+          'at_delivery',
+          'delivered',
+        }.contains(action)) {
+      try {
+        final position = await readCaptainPosition(requestPermission: true);
+        await request('PUT', '/captain/location', {
+          'latitude': position.latitude,
+          'longitude': position.longitude,
+          'accuracy': position.accuracy,
+          'capturedAt': position.timestamp.toUtc().toIso8601String(),
+        });
+      } catch (error) {
+        if (error is CaptainApiException) rethrow;
+        throw CaptainApiException(
+          'Could not verify your current location. Turn on precise GPS and try again.',
+        );
+      }
     }
     await request(
       'POST',

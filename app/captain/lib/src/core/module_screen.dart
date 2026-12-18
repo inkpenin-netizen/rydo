@@ -9,6 +9,7 @@ import 'captain_locale.dart';
 
 import 'order_alert.dart';
 import 'google_maps_navigation.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'app_palette.dart';
 
 import 'module_catalog.dart';
@@ -558,16 +559,28 @@ class _ModuleScreenState extends State<ModuleScreen> {
         onModules: () => _showModules(context),
       );
     }
-    if (const {'pickup_verification', 'package_handover', 'delivery_verification'}.contains(widget.id)) {
+    if (const {
+      'pickup_verification',
+      'package_handover',
+      'delivery_verification',
+    }.contains(widget.id)) {
       final pickup = widget.id != 'delivery_verification';
       return DeliveryVerificationView(
-        pickup: pickup, photo: proofPhoto, capturing: capturingPhoto,
-        submitting: submittingProof, sealIntact: checked, error: proofError,
+        pickup: pickup,
+        photo: proofPhoto,
+        capturing: capturingPhoto,
+        submitting: submittingProof,
+        sealIntact: checked,
+        error: proofError,
         onSealChanged: (value) => setState(() => checked = value),
         onPhoto: captureProofPhoto,
         onConfirm: () => pickup
-          ? confirmWithPhoto('picked_up', 'delivery_navigation', {'sealIntact': checked})
-          : confirmWithPhoto('delivered', 'delivery_success', {'proofType': 'photo'}),
+            ? confirmWithPhoto('picked_up', 'delivery_navigation', {
+                'sealIntact': checked,
+              })
+            : confirmWithPhoto('delivered', 'delivery_success', {
+                'proofType': 'photo',
+              }),
         onUnable: () => go('failed_delivery'),
         onModules: () => _showModules(context),
       );
@@ -941,7 +954,10 @@ class _ModuleScreenState extends State<ModuleScreen> {
       if (proofError != null)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          child: CaptainText(proofError!, style: const TextStyle(color: Colors.red)),
+          child: CaptainText(
+            proofError!,
+            style: const TextStyle(color: Colors.red),
+          ),
         ),
       _outline('Unable to Deliver', () => go('failed_delivery')),
     ],
@@ -1647,6 +1663,23 @@ class _ModuleScreenState extends State<ModuleScreen> {
     );
     final name = '${destination?['name'] ?? 'Destination unavailable'}';
     final address = '${destination?['address'] ?? destination?['area'] ?? ''}';
+    final latitude = destination?['latitude'] ?? destination?['lat'];
+    final longitude = destination?['longitude'] ?? destination?['lng'];
+    final lat = latitude is num
+        ? latitude.toDouble()
+        : double.tryParse('$latitude');
+    final lng = longitude is num
+        ? longitude.toDouble()
+        : double.tryParse('$longitude');
+    final position =
+        lat != null &&
+            lng != null &&
+            lat >= -90 &&
+            lat <= 90 &&
+            lng >= -180 &&
+            lng <= 180
+        ? LatLng(lat, lng)
+        : null;
     return _card(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1667,6 +1700,28 @@ class _ModuleScreenState extends State<ModuleScreen> {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           if (address.isNotEmpty) CaptainText(address),
+          if (position != null) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 220,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: GoogleMap(
+                  initialCameraPosition: CameraPosition(
+                    target: position,
+                    zoom: 15,
+                  ),
+                  markers: {
+                    Marker(
+                      markerId: const MarkerId('destination'),
+                      position: position,
+                    ),
+                  },
+                  myLocationButtonEnabled: false,
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           CaptainText(
             directions == null

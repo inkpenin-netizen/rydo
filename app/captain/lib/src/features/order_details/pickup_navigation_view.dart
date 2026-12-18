@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../core/google_maps_navigation.dart';
 
 class PickupNavigationView extends StatefulWidget {
@@ -18,6 +19,28 @@ class PickupNavigationView extends StatefulWidget {
 class _PickupNavigationViewState extends State<PickupNavigationView> {
   bool opening = false, arriving = false;
   final transform = TransformationController();
+  LatLng? get destinationPosition {
+    final latitude =
+        widget.destination?['latitude'] ?? widget.destination?['lat'];
+    final longitude =
+        widget.destination?['longitude'] ?? widget.destination?['lng'];
+    final lat = latitude is num
+        ? latitude.toDouble()
+        : double.tryParse('$latitude');
+    final lng = longitude is num
+        ? longitude.toDouble()
+        : double.tryParse('$longitude');
+    if (lat == null ||
+        lng == null ||
+        lat < -90 ||
+        lat > 90 ||
+        lng < -180 ||
+        lng > 180) {
+      return null;
+    }
+    return LatLng(lat, lng);
+  }
+
   static const teal = Color(0xFF00B9BE), ink = Color(0xFF111827);
   @override
   void dispose() {
@@ -30,7 +53,7 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
       1.0,
       3.0,
     );
-    transform.value = Matrix4.identity()..scale(scale);
+    transform.value = Matrix4.identity()..scaleByDouble(scale, scale, 1, 1);
   }
 
   Future<void> openMaps() async {
@@ -39,15 +62,17 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
       if (!await openGoogleMapsDirections(
         widget.destination,
         allowPlaceSearch: true,
-      ))
+      )) {
         throw StateError('Unable to open Google Maps');
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Could not open Google Maps on this device.'),
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => opening = false);
     }
@@ -184,8 +209,10 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          ready
-                              ? 'Google Maps will open with driving directions from your current location.'
+                          destinationPosition != null
+                              ? 'Pickup location is shown below. Open Google Maps for driving directions.'
+                              : ready
+                              ? 'Open Google Maps to find this pickup address and check the exact location.'
                               : 'Pickup location is unavailable. Refresh the order before travelling.',
                           style: const TextStyle(
                             fontSize: 12,
@@ -197,70 +224,86 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                           borderRadius: BorderRadius.circular(22),
                           child: SizedBox(
                             height: 180,
-                            child: Stack(
-                              children: [
-                                Positioned.fill(
-                                  child: InteractiveViewer(
-                                    transformationController: transform,
-                                    minScale: 1,
-                                    maxScale: 3,
-                                    child: const SizedBox.expand(
-                                      child: CustomPaint(
-                                        painter: _RouteIllustration(),
+                            child: destinationPosition != null
+                                ? GoogleMap(
+                                    initialCameraPosition: CameraPosition(
+                                      target: destinationPosition!,
+                                      zoom: 15,
+                                    ),
+                                    markers: {
+                                      Marker(
+                                        markerId: const MarkerId('pickup'),
+                                        position: destinationPosition!,
                                       ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: 10,
-                                  bottom: 9,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: .95,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Text(
-                                      'Route illustration - Navigate in Google Maps',
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        color: Color(0xFF53616C),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  right: 7,
-                                  top: 7,
-                                  child: Column(
+                                    },
+                                    myLocationButtonEnabled: false,
+                                  )
+                                : Stack(
                                     children: [
-                                      _control(
-                                        Icons.center_focus_strong,
-                                        'Reset illustration',
-                                        () => transform.value =
-                                            Matrix4.identity(),
+                                      Positioned.fill(
+                                        child: InteractiveViewer(
+                                          transformationController: transform,
+                                          minScale: 1,
+                                          maxScale: 3,
+                                          child: const SizedBox.expand(
+                                            child: CustomPaint(
+                                              painter: _RouteIllustration(),
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                      const SizedBox(height: 7),
-                                      _control(
-                                        Icons.add,
-                                        'Zoom illustration in',
-                                        () => zoom(1.3),
+                                      Positioned(
+                                        left: 10,
+                                        bottom: 9,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(
+                                              alpha: .95,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                          ),
+                                          child: const Text(
+                                            'Route illustration - Navigate in Google Maps',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Color(0xFF53616C),
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                      _control(
-                                        Icons.remove,
-                                        'Zoom illustration out',
-                                        () => zoom(1 / 1.3),
+                                      Positioned(
+                                        right: 7,
+                                        top: 7,
+                                        child: Column(
+                                          children: [
+                                            _control(
+                                              Icons.center_focus_strong,
+                                              'Reset illustration',
+                                              () => transform.value =
+                                                  Matrix4.identity(),
+                                            ),
+                                            const SizedBox(height: 7),
+                                            _control(
+                                              Icons.add,
+                                              'Zoom illustration in',
+                                              () => zoom(1.3),
+                                            ),
+                                            _control(
+                                              Icons.remove,
+                                              'Zoom illustration out',
+                                              () => zoom(1 / 1.3),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
-                            ),
                           ),
                         ),
                         const SizedBox(height: 20),
