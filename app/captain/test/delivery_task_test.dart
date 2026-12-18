@@ -49,4 +49,12 @@ void main() {
     await tester.tap(find.text('Continue to Customer'));
     expect(route, 'delivery_navigation');
   });
+  testWidgets('shows quoted total distance for a test order', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: DeliveryTaskView(
+      order: const {'id': 'sample', 'status': 'accepted', 'deliveryKm': 0.1},
+      loading: false, demo: false, navigate: (_) {}, refresh: () async {},
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('0.10 km'), findsOneWidget);
+  });
 }

@@ -1,14 +1,19 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import '../../core/google_maps_navigation.dart';
+import '../../core/captain_api.dart';
 
 class PickupNavigationView extends StatefulWidget {
   const PickupNavigationView({
     super.key,
+    required this.orderId,
+    this.pickup = true,
     required this.destination,
     required this.onArrived,
     required this.onModules,
   });
+  final String orderId;
+  final bool pickup;
   final Map<String, dynamic>? destination;
   final Future<void> Function() onArrived;
   final VoidCallback onModules;
@@ -17,7 +22,12 @@ class PickupNavigationView extends StatefulWidget {
 }
 
 class _PickupNavigationViewState extends State<PickupNavigationView> {
-  bool opening = false, arriving = false;
+  bool loadingRoute = false, arriving = false;
+  List<LatLng> routePoints = const [];
+  int? distanceMeters, durationSeconds;
+  String? routeError;
+  Timer? routeTimer;
+  GoogleMapController? mapController;
   final transform = TransformationController();
   LatLng? get destinationPosition {
     final latitude =
@@ -43,7 +53,88 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
 
   static const teal = Color(0xFF00B9BE), ink = Color(0xFF111827);
   @override
+  void initState() {
+    super.initState();
+    unawaited(refreshRoute());
+    routeTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => unawaited(refreshRoute()),
+    );
+  }
+
+  Future<void> refreshRoute() async {
+    if (loadingRoute || widget.orderId.isEmpty || destinationPosition == null) {
+      return;
+    }
+    setState(() => loadingRoute = true);
+    try {
+      final route = await CaptainApi.instance.drivingRoute(
+        widget.orderId,
+        pickup: widget.pickup,
+      );
+      final points = _decodePolyline('${route['encodedPolyline'] ?? ''}');
+      if (points.isEmpty) throw StateError('No road route found');
+      if (!mounted) return;
+      setState(() {
+        routePoints = points;
+        distanceMeters = (route['distanceMeters'] as num).round();
+        durationSeconds = (route['durationSeconds'] as num).round();
+        routeError = null;
+      });
+      _fitRoute();
+    } catch (error) {
+      if (mounted) setState(() => routeError = '$error');
+    } finally {
+      if (mounted) setState(() => loadingRoute = false);
+    }
+  }
+
+  void _fitRoute() {
+    if (mapController == null || routePoints.isEmpty) return;
+    final points = [...routePoints, destinationPosition!];
+    final south = points.map((p) => p.latitude).reduce((a, b) => a < b ? a : b);
+    final north = points.map((p) => p.latitude).reduce((a, b) => a > b ? a : b);
+    final west = points.map((p) => p.longitude).reduce((a, b) => a < b ? a : b);
+    final east = points.map((p) => p.longitude).reduce((a, b) => a > b ? a : b);
+    mapController!.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(south - .0004, west - .0004),
+          northeast: LatLng(north + .0004, east + .0004),
+        ),
+        36,
+      ),
+    );
+  }
+
+  static List<LatLng> _decodePolyline(String encoded) {
+    final points = <LatLng>[];
+    var index = 0, lat = 0, lng = 0;
+    while (index < encoded.length) {
+      int read() {
+        var shift = 0, result = 0, value = 0;
+        do {
+          if (index >= encoded.length) {
+            throw const FormatException('Invalid route');
+          }
+          value = encoded.codeUnitAt(index++) - 63;
+          result |= (value & 0x1f) << shift;
+          shift += 5;
+        } while (value >= 0x20);
+        return result.isOdd ? ~(result >> 1) : result >> 1;
+      }
+
+      lat += read();
+      lng += read();
+      points.add(LatLng(lat / 1e5, lng / 1e5));
+    }
+    return points;
+  }
+
+  @override
   void dispose() {
+    routeTimer?.cancel();
+    mapController?.dispose();
     transform.dispose();
     super.dispose();
   }
@@ -54,28 +145,6 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
       3.0,
     );
     transform.value = Matrix4.identity()..scaleByDouble(scale, scale, 1, 1);
-  }
-
-  Future<void> openMaps() async {
-    setState(() => opening = true);
-    try {
-      if (!await openGoogleMapsDirections(
-        widget.destination,
-        allowPlaceSearch: true,
-      )) {
-        throw StateError('Unable to open Google Maps');
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open Google Maps on this device.'),
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => opening = false);
-    }
   }
 
   Future<void> arrive() async {
@@ -90,9 +159,6 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
 
   @override
   Widget build(BuildContext context) {
-    final ready =
-        googleMapsDirections(widget.destination, allowPlaceSearch: true) !=
-        null;
     return Theme(
       data: Theme.of(context).copyWith(
         textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Roboto'),
@@ -112,10 +178,12 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                       icon: const Icon(Icons.arrow_back, color: teal),
                       tooltip: 'Back',
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Pickup Navigation',
-                        style: TextStyle(
+                        widget.pickup
+                            ? 'Pickup Navigation'
+                            : 'Delivery Navigation',
+                        style: const TextStyle(
                           fontSize: 23,
                           fontWeight: FontWeight.w800,
                           color: ink,
@@ -130,7 +198,9 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                   ],
                 ),
                 Image.asset(
-                  'assets/images/orders/pickup_navigation_banner.png',
+                  widget.pickup
+                      ? 'assets/images/orders/pickup_navigation_banner.png'
+                      : 'assets/images/orders/delivery_header.png',
                   height: 135,
                   width: double.infinity,
                   fit: BoxFit.cover,
@@ -154,7 +224,7 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(
                               Icons.map_outlined,
@@ -164,8 +234,10 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                             SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                'Pickup Navigation',
-                                style: TextStyle(
+                                widget.pickup
+                                    ? 'Pickup Navigation'
+                                    : 'Delivery Navigation',
+                                style: const TextStyle(
                                   fontSize: 21,
                                   fontWeight: FontWeight.w800,
                                   color: ink,
@@ -208,35 +280,79 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                           ],
                         ),
                         const SizedBox(height: 10),
-                        Text(
-                          destinationPosition != null
-                              ? 'Pickup location is shown below. Open Google Maps for driving directions.'
-                              : ready
-                              ? 'Open Google Maps to find this pickup address and check the exact location.'
-                              : 'Pickup location is unavailable. Refresh the order before travelling.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF4B5563),
+                        if (distanceMeters != null && durationSeconds != null)
+                          Text(
+                            '${(distanceMeters! / 1000).toStringAsFixed(2)} km  •  ${((durationSeconds! / 60).ceil())} min driving',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: teal,
+                            ),
+                          )
+                        else
+                          Text(
+                            destinationPosition == null
+                                ? 'Destination coordinates are unavailable.'
+                                : loadingRoute
+                                ? 'Finding road route...'
+                                : routeError ??
+                                      'Refresh to find the road route.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF4B5563),
+                            ),
                           ),
-                        ),
+                        if (routeError != null && destinationPosition != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: loadingRoute ? null : refreshRoute,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry road route'),
+                            ),
+                          ),
                         const SizedBox(height: 16),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(22),
                           child: SizedBox(
-                            height: 180,
+                            height: 300,
                             child: destinationPosition != null
                                 ? GoogleMap(
+                                    onMapCreated: (controller) {
+                                      mapController = controller;
+                                      _fitRoute();
+                                    },
                                     initialCameraPosition: CameraPosition(
                                       target: destinationPosition!,
                                       zoom: 15,
                                     ),
                                     markers: {
+                                      if (routePoints.isNotEmpty)
+                                        Marker(
+                                          markerId: const MarkerId('rider'),
+                                          position: routePoints.first,
+                                        ),
                                       Marker(
-                                        markerId: const MarkerId('pickup'),
+                                        markerId: MarkerId(
+                                          widget.pickup ? 'pickup' : 'delivery',
+                                        ),
                                         position: destinationPosition!,
                                       ),
                                     },
-                                    myLocationButtonEnabled: false,
+                                    polylines: routePoints.isEmpty
+                                        ? {}
+                                        : {
+                                            Polyline(
+                                              polylineId: const PolylineId(
+                                                'driving_route',
+                                              ),
+                                              points: routePoints,
+                                              color: const Color(0xFF1677F2),
+                                              width: 6,
+                                            ),
+                                          },
+                                    myLocationEnabled: true,
+                                    myLocationButtonEnabled: true,
                                   )
                                 : Stack(
                                     children: [
@@ -269,7 +385,7 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                                             ),
                                           ),
                                           child: const Text(
-                                            'Route illustration - Navigate in Google Maps',
+                                            'Route preview unavailable',
                                             style: TextStyle(
                                               fontSize: 10,
                                               color: Color(0xFF53616C),
@@ -322,17 +438,20 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                             ],
                           ),
                           child: TextButton.icon(
-                            onPressed: !ready || opening ? null : openMaps,
+                            onPressed:
+                                loadingRoute || destinationPosition == null
+                                ? null
+                                : refreshRoute,
                             style: TextButton.styleFrom(
                               foregroundColor: Colors.white,
                               disabledForegroundColor: Colors.white60,
                               minimumSize: const Size(0, 52),
                             ),
-                            icon: const Icon(Icons.map_outlined),
+                            icon: const Icon(Icons.refresh),
                             label: Text(
-                              opening
-                                  ? 'Opening Google Maps...'
-                                  : 'Open Google Maps',
+                              loadingRoute
+                                  ? 'Updating route...'
+                                  : 'Refresh route',
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w800,
@@ -367,7 +486,9 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                           label: Text(
                             arriving
                                 ? 'Confirming arrival...'
-                                : 'Arrived at Pickup',
+                                : widget.pickup
+                                ? 'Arrived at Pickup'
+                                : 'Arrived at Delivery',
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,

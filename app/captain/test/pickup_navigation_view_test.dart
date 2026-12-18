@@ -14,6 +14,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: PickupNavigationView(
+          orderId: '',
           destination: {
             'name': 'Test pickup',
             'address': 'Test pickup, Erode',

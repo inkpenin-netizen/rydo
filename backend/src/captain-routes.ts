@@ -18,6 +18,7 @@ import {
   move,
 } from "./delivery/service.js";
 import type { Environment } from "./delivery/config.js";
+import { drivingRoute } from "./delivery/navigation-route.js";
 
 const object = (value: Prisma.JsonValue) =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -414,6 +415,24 @@ export function captainRoutes(
     const order = rows.find((o) => o.id === id);
     if (!order) throw new HttpError(404, "Order not found");
     res.json(captainOrder(order));
+  });
+  r.get("/orders/:id/route", rateLimit({
+    windowMs: 60_000, limit: 12, keyGenerator: (req) => owner(req).id,
+    standardHeaders: "draft-8", legacyHeaders: false,
+  }), async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const stop = z.enum(["pickup", "delivery"]).default("pickup").parse(req.query.stop);
+    const order = await getOrder(db, environment, id);
+    const valid = stop === "pickup" ? ["accepted", "at_pickup"] : ["picked_up", "at_delivery"];
+    if (order.captainId !== owner(req).id || !valid.includes(order.status))
+      throw new HttpError(403, "Route is unavailable for this order");
+    const rider = await db.captainAccount.findUnique({ where: { id: owner(req).id } });
+    if (!rider || rider.latitude == null || rider.longitude == null || rider.locationAccuracy == null ||
+      rider.locationAccuracy > 200 || !rider.locationUpdatedAt ||
+      Date.now() - rider.locationUpdatedAt.getTime() > maxLocationAgeMs)
+      throw new HttpError(409, "Refresh precise GPS to view the route");
+    res.json(await drivingRoute({ latitude: rider.latitude, longitude: rider.longitude },
+      stop === "pickup" ? order.pickup : order.dropoff));
   });
   r.post("/orders/:id/actions/:action", async (req, res) => {
     const id = z.uuid().parse(req.params.id);

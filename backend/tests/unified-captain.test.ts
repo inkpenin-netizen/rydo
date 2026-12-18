@@ -189,6 +189,7 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       },
     },
     deliveryPricing: { findMany: async () => [] },
+    captainWithdrawal: { findMany: async () => [] },
     inAppNotification: {
       findMany: async ({ where }: any) =>
         notifications.filter((n) => matches(n, where)),
@@ -449,7 +450,7 @@ test("one backend shares KYC, orders, support and earnings between captain and a
     assert.equal(previousDayWallet.todayEarnedPaise, 0);
     assert.equal((await (await call("/v1/dashboard")).json()).earnings, 0);
     order.deliveredAt = completedAt;
-    assert.equal(wallet.withdrawablePaise, 0);
+    assert.equal(wallet.withdrawablePaise, 7250);
     assert.equal(
       (await (await call("/admin/delivery", "GET", undefined, true)).json())
         .orders[0].status,

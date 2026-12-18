@@ -19,7 +19,10 @@
     "format": "prettier --write src tests prisma.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:demo": "playwright test --config playwright.demo.config.ts",
-    "worker:delivery": "tsx src/delivery/worker.ts"
+    "worker:delivery": "tsx src/delivery/worker.ts",
+    "setup:partner": "tsx src/delivery/setup-partner.ts",
+    "check:partner": "tsx src/delivery/check-partner.ts",
+    "verify:partner-webhook": "tsx src/delivery/verify-partner-webhook.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
