@@ -393,7 +393,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         child: Ink(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF00798E), Color(0xFF008B9C), _accent],
+              colors: [Color(0xFF008C99), Color(0xFF00AAB5), Color(0xFF3DD0D4)],
             ),
           ),
           child: InkWell(
@@ -407,8 +407,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                 ),
                 child: Row(
                   children: [
-                    _earningsIcon(Icons.account_balance_wallet_outlined, 46),
-                    const SizedBox(width: 15),
+                    _earningsIcon(Icons.account_balance_wallet_outlined, 42),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -433,8 +433,23 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _earningsIcon(Icons.arrow_forward, 37),
+                    const ExcludeSemantics(
+                      child: SizedBox(
+                        width: 66,
+                        height: 44,
+                        child: CustomPaint(painter: _CoinStacks()),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    const CircleAvatar(
+                      radius: 19,
+                      backgroundColor: Colors.white,
+                      child: Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Color(0xFF00A9B2),
+                        size: 24,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -449,19 +464,76 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     dimension: size,
     child: DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFD9F6F9),
-        borderRadius: BorderRadius.circular(15),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, color: _accentInk, size: 23),
+      child: Icon(icon, color: const Color(0xFF00AAB4), size: 24),
     ),
   );
 
   Widget _activeOrder() {
     final order = widget.order;
-    final minutes = order?['estimatedMinutes'];
-    final fare = order?['fee'];
-    final status = order?['status'];
-    final orderId = order?['id'] as String?;
+    if (order == null) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(10, 10, 14, 10),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFCFDFF), Color(0xFFF3F9FC)],
+          ),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x140092A4),
+              blurRadius: 10,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const ExcludeSemantics(
+              child: TickerMode(
+                enabled: false,
+                child: BikeLoader(size: 72, color: Color(0xFF00AAB5)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const CaptainText(
+                    'Live order tracking',
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  if (widget.online)
+                    const _SearchingOrders()
+                  else
+                    const CaptainText(
+                      'No active delivery. Go online to receive orders.',
+                      style: TextStyle(
+                        color: Color(0xFF475569),
+                        fontSize: 12,
+                        height: 1.3,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final minutes = order['estimatedMinutes'];
+    final fare = order['fee'];
+    final status = order['status'];
+    final orderId = order['id'] as String?;
     final stage = switch (status) {
       'accepted' => 'Heading to pickup',
       'at_pickup' => 'Waiting for handoff',
@@ -471,8 +543,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     };
     final isPickupLeg = status == 'accepted';
     final distance = switch (status) {
-      'accepted' => order?['pickupKm'],
-      'at_pickup' || 'picked_up' => order?['deliveryKm'],
+      'accepted' => order['pickupKm'],
+      'at_pickup' || 'picked_up' => order['deliveryKm'],
       _ => null,
     };
     return DecoratedBox(
@@ -495,14 +567,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               ),
             ),
             const SizedBox(height: 12),
-            if (order == null)
-              widget.online
-                  ? const _SearchingOrders()
-                  : const CaptainText(
-                      'No active delivery. Go online to receive orders.',
-                      style: TextStyle(color: Color(0xFF475569)),
-                    )
-            else ...[
+            ...[
               _DeliveryProgress(status: '$status'),
               const SizedBox(height: 14),
               CaptainText(
@@ -804,7 +869,7 @@ class _AvailabilitySliderState extends State<_AvailabilitySlider> {
             ? 'Go Offline'
             : 'Go Online',
       );
-      final background = widget.online ? _offlineRed : _accent;
+      final background = widget.online ? _offlineRed : const Color(0xFF7CDEE2);
       final foreground = widget.online ? Colors.white : _ink;
       return Semantics(
         button: true,
@@ -822,59 +887,75 @@ class _AvailabilitySliderState extends State<_AvailabilitySlider> {
           },
           onHorizontalDragEnd: (_) => _finish(commit: _progress >= .65),
           onHorizontalDragCancel: () => _finish(commit: false),
-          child: Material(
-            elevation: 3,
-            shadowColor: background.withValues(alpha: .3),
-            borderRadius: BorderRadius.circular(22),
-            color: background,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => _finish(commit: true),
-              child: SizedBox(
-                height: 48,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      left: thumbWidth,
-                      right: 8,
-                      child: Center(
-                        child: AnimatedOpacity(
-                          opacity: 1 - _progress,
-                          duration: const Duration(milliseconds: 80),
-                          child: CaptainText(
-                            widget.busy
-                                ? 'Updating availability...'
-                                : widget.online
-                                ? 'Swipe to Go Offline'
-                                : 'Swipe to Go Online',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: foreground,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x1800AAB5),
+                  blurRadius: 9,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              elevation: 3,
+              shadowColor: background.withValues(alpha: .3),
+              borderRadius: BorderRadius.circular(26),
+              color: background,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _finish(commit: true),
+                child: SizedBox(
+                  height: 44,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        left: thumbWidth,
+                        right: 8,
+                        child: Center(
+                          child: AnimatedOpacity(
+                            opacity: 1 - _progress,
+                            duration: const Duration(milliseconds: 80),
+                            child: CaptainText(
+                              widget.busy
+                                  ? 'Updating availability...'
+                                  : widget.online
+                                  ? 'Swipe to Go Offline'
+                                  : 'Swipe to Go Online',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: foreground,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      left: 3 + (_progress * travel),
-                      top: 3,
-                      bottom: 3,
-                      width: thumbWidth,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.all(Radius.circular(16)),
-                        ),
-                        child: Icon(
-                          Icons.keyboard_double_arrow_right,
-                          color: background,
-                          size: 34,
+                      Positioned(
+                        left: 3 + (_progress * travel),
+                        top: 3,
+                        bottom: 3,
+                        width: thumbWidth,
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.all(Radius.circular(24)),
+                          ),
+                          child: Icon(
+                            Icons.keyboard_double_arrow_right,
+                            color: widget.online
+                                ? _offlineRed
+                                : const Color(0xFF00ADB7),
+                            size: 34,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -904,6 +985,50 @@ class _RouteConnector extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RouteConnector oldDelegate) => false;
+}
+
+class _CoinStacks extends CustomPainter {
+  const _CoinStacks();
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 66, size.height / 44);
+    canvas.drawOval(
+      const Rect.fromLTWH(4, 34, 58, 8),
+      Paint()..color = const Color(0x22005259),
+    );
+    void stack(double x, double bottom, int count) {
+      for (var i = 0; i < count; i++) {
+        final y = bottom - i * 6;
+        final rect = Rect.fromLTWH(x, y - 8, 30, 10);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+          Paint()
+            ..shader = const LinearGradient(
+              colors: [Color(0xFFFFB000), Color(0xFFFFDC29), Color(0xFFFFA000)],
+            ).createShader(rect),
+        );
+        canvas.drawOval(
+          Rect.fromLTWH(x, y - 13, 30, 11),
+          Paint()..color = const Color(0xFFFFD632),
+        );
+        canvas.drawOval(
+          Rect.fromLTWH(x + 2, y - 12, 26, 8),
+          Paint()
+            ..color = const Color(0xFFFFE76E)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.4,
+        );
+      }
+    }
+
+    stack(5, 34, 4);
+    stack(29, 39, 2);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _EarningsWaves extends CustomPainter {

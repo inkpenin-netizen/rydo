@@ -104,6 +104,8 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${c.id} FOR UPDATE`;
     const account = await tx.captainAccount.findUnique({ where: { id: c.id } });
     if (account) {
+      if ((account.settings as Record<string, unknown>)?.testOnly === true && environment !== 'test')
+        throw new HttpError(403, 'This account is for the test environment only.');
       if (!account.active) throw new HttpError(403, 'Rider account is unavailable');
       const vehicle = account.vehicle as Record<string, unknown>, kyc = account.kyc as Record<string, unknown>;
       c = { id: account.id, name: account.name, phone: account.phone, online: account.online, vehicleNumber: String(vehicle.plate ?? ''), kycApproved: kyc.status === 'approved' };
