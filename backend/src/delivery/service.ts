@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import { HttpError } from '../errors.js';
 import { bookingInput, quoteInput, hash, numeric, publicBase, photoLink, type Environment, type Captain, partnerConfig } from './config.js';
 import { priceRoute } from './pricing.js';
-import { dispatchContext, withinPickupRadius } from './dispatch.js';
+import { dispatchContext, withinPickupRadius, withinStopRadius } from './dispatch.js';
 const include = { quote: true, photos: { select: { id: true, stage: true, createdAt: true } }, events: { orderBy: { version: 'asc' as const } } } as const;
 export type Order = Prisma.DeliveryOrderGetPayload<{ include: typeof include }>;
 const eventNames: Record<string, string> = { accepted: 'rider_assigned', picked_up: 'picked_up', delivered: 'delivered', failed: 'failed', cancelled: 'cancelled', return_requested: 'return_requested', returned: 'returned' };
@@ -121,6 +121,12 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     } else if (o.captainId !== c.id) throw new HttpError(404, 'Order not found');
     const transitions: Record<string, string[]> = { requested: ['accepted'], accepted: ['at_pickup', 'failed'], at_pickup: ['picked_up', 'failed'], picked_up: ['at_delivery'], at_delivery: ['delivered', 'failed'], failed: ['return_requested'], return_requested: ['returned'] };
     if (!(transitions[o.status] ?? []).includes(next)) throw new HttpError(409, `Cannot move ${o.status} to ${next}`);
+    if (['at_pickup', 'picked_up', 'at_delivery', 'delivered'].includes(next)) {
+      const captainLocation = await tx.captainAccount.findUnique({ where: { id: c.id } });
+      const stop = ['at_pickup', 'picked_up'].includes(next) ? o.pickup : o.dropoff;
+      if (!withinStopRadius(captainLocation, stop))
+        throw new HttpError(409, `Move within 200 m of the ${['at_pickup', 'picked_up'].includes(next) ? 'pickup' : 'delivery'} location and refresh precise GPS before confirming.`);
+    }
     if (next === 'picked_up' && body.sealIntact !== true) throw new HttpError(400, 'Confirm the package seal');
     if (next === 'delivered' && body.proofType !== 'photo') throw new HttpError(400, 'Photo proof is required');
     if (next === 'failed' && body.reason !== (o.pickupAt ? 'customer_not_reachable' : 'rider_cancelled')) throw new HttpError(400, 'Use the appropriate failure reason');

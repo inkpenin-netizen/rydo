@@ -70,6 +70,8 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       name: "Customer",
       area: "Adyar",
       address: "Private delivery street",
+      latitude: 13.01,
+      longitude: 80,
     },
     photos: [],
     events: [],
@@ -403,6 +405,11 @@ test("one backend shares KYC, orders, support and earnings between captain and a
     );
     assert.equal(order.events.length, 1);
     assert.equal((await call("/v1/captain/me", "DELETE")).status, 409);
+    assert.equal((await upload(13.01)).status, 200);
+    const tooFarFromPickup = await call(`/v1/orders/${order.id}/actions/at_pickup`, "POST", {});
+    assert.equal(tooFarFromPickup.status, 409);
+    assert.match(JSON.stringify(await tooFarFromPickup.json()), /within 200 m of the pickup/);
+    assert.equal((await upload(13)).status, 200);
     const proof = `data:image/jpeg;base64,${photo.toString("base64")}`;
     for (const [action, data] of [
       ["at_pickup", {}],
@@ -410,6 +417,12 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       ["at_delivery", {}],
       ["delivered", { proofType: "photo", photo: proof }],
     ] as const) {
+      if (action === 'at_delivery') {
+        const tooFarFromDelivery = await call(`/v1/orders/${order.id}/actions/at_delivery`, "POST", {});
+        assert.equal(tooFarFromDelivery.status, 409);
+        assert.match(JSON.stringify(await tooFarFromDelivery.json()), /within 200 m of the delivery/);
+        assert.equal((await upload(13.01)).status, 200);
+      }
       if (action === "picked_up" || action === "delivered") {
         const previousStatus = order.status;
         assert.equal(

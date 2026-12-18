@@ -366,7 +366,10 @@ export function captainRoutes(
     });
     res.json(kyc);
   });
-  r.get("/captain/settings", (req, res) => res.json(owner(req).settings));
+  r.get("/captain/settings", async (req, res) => {
+    const account = await db.mobileAccount.findUnique({ where: { firebaseUid: owner(req).firebaseUid } });
+    res.json({ ...object(owner(req).settings), notifications: account?.promotionalOptIn === true });
+  });
   r.patch("/captain/settings", async (req, res) => {
     const body = z
       .object({
@@ -381,6 +384,12 @@ export function captainRoutes(
       const current = await tx.captainAccount.findUniqueOrThrow({
         where: { id: owner(req).id },
       });
+      if (body.notifications != null) {
+        await tx.mobileAccount.updateMany({
+          where: { firebaseUid: owner(req).firebaseUid, application: "CAPTAIN" },
+          data: { promotionalOptIn: body.notifications },
+        });
+      }
       return tx.captainAccount.update({
         where: { id: current.id },
         data: { settings: { ...object(current.settings), ...body } },

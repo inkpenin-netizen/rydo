@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dispatchInput, dispatchSettings, withinPickupRadius } from '../src/delivery/dispatch.js';
+import { dispatchInput, dispatchSettings, withinPickupRadius, withinStopRadius } from '../src/delivery/dispatch.js';
 import { listForCaptain, move } from '../src/delivery/service.js';
 
 const settings = { radiusEnabled: true, radiusMeters: 5000 };
@@ -17,6 +17,15 @@ test('5 km radius includes near/boundary and excludes far, stale, missing and in
   assert.equal(withinPickupRadius({ ...settings, radiusEnabled: false }, null, {}), false);
   assert.equal(withinPickupRadius({ ...settings, radiusEnabled: false }, location(), pickupAt(50000)), true);
   assert.equal(withinPickupRadius({ ...settings, radiusMeters: 10000 }, location(), pickupAt(6000)), true);
+});
+
+test('pickup and delivery confirmation requires fresh GPS within 200 metres', () => {
+  assert.equal(withinStopRadius(location(), pickupAt(199)), true);
+  assert.equal(withinStopRadius(location(), pickupAt(201)), false);
+  assert.equal(withinStopRadius(null, pickupAt(0)), false);
+  assert.equal(withinStopRadius({ ...location(), locationUpdatedAt: new Date(Date.now() - 121000) }, pickupAt(0)), false);
+  assert.equal(withinStopRadius({ ...location(), locationAccuracy: 201 }, pickupAt(0)), false);
+  assert.equal(withinStopRadius(location(), {}), false);
 });
 
 test('settings default to enabled 5000 metres; rejects invalid radius and types', async () => {

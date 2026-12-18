@@ -31,6 +31,14 @@ export function withinPickupRadius(settings: { radiusEnabled: boolean; radiusMet
   const point = z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).safeParse(pickup);
   return point.success && straightDistance({ latitude: captain.latitude, longitude: captain.longitude }, point.data) <= settings.radiusMeters;
 }
+export function withinStopRadius(captain: Location | null, stop: unknown, radiusMeters = 200, now = Date.now()) {
+  if (!captain || captain.latitude == null || captain.longitude == null ||
+      captain.locationAccuracy == null || captain.locationAccuracy > maxLocationAccuracyMeters ||
+      !captain.locationUpdatedAt || now - captain.locationUpdatedAt.getTime() > maxLocationAgeMs ||
+      captain.locationUpdatedAt.getTime() > now + 10000) return false;
+  const point = z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).safeParse(stop);
+  return point.success && straightDistance({ latitude: captain.latitude, longitude: captain.longitude }, point.data) <= radiusMeters;
+}
 export async function dispatchContext(db: DB, environment: string, captainId: string) {
   const settings = await dispatchSettings(db, environment);
   const captain = await db.captainAccount.findUnique({ where: { id: captainId } });

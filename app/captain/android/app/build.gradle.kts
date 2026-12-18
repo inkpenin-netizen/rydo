@@ -6,6 +6,12 @@ plugins {
     id("com.google.gms.google-services")
 }
 
+val mapsKey = file("../../../../backend/.env").takeIf { it.exists() }
+    ?.readLines()?.firstOrNull { it.startsWith("GOOGLE_MAPS_API_KEY=") }
+    ?.substringAfter("=")?.trim()?.trim('"')
+    ?: System.getenv("GOOGLE_MAPS_API_KEY")
+    ?: ""
+
 android {
     namespace = "com.rydo.captain"
     compileSdk = flutter.compileSdkVersion
@@ -18,6 +24,7 @@ android {
 
 
     defaultConfig {
+        manifestPlaceholders["googleMapsApiKey"] = mapsKey
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.pickus.pickus"
         // You can update the following values to match your application needs.

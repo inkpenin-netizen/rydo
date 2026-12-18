@@ -1,5 +1,6 @@
 import 'core/order_offer_host.dart';
 import 'core/captain_api.dart';
+import 'core/push_notifications.dart';
 import 'core/widgets/location_access_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -42,7 +43,14 @@ class CaptainApp extends StatefulWidget {
 
 class _CaptainAppState extends State<CaptainApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   final _locale = ValueNotifier(const Locale('en'));
+
+  @override
+  void initState() {
+    super.initState();
+    PushNotifications.instance.start(_navigatorKey, _messengerKey);
+  }
 
   @override
   void dispose() {
@@ -57,6 +65,7 @@ class _CaptainAppState extends State<CaptainApp> {
       valueListenable: _locale,
       builder: (context, locale, child) => MaterialApp(
         navigatorKey: _navigatorKey,
+        scaffoldMessengerKey: _messengerKey,
         builder: (context, child) => LocationAccessGate(
           sessionToken: () => CaptainApi.instance.token,
           onBlocked: CaptainApi.instance.pauseForLocation,
