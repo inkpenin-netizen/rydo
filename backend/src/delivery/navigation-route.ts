@@ -49,8 +49,13 @@ export async function drivingRoute(
   } catch {
     throw new HttpError(503, "Road route is temporarily unavailable");
   }
-  if (!response.ok)
-    throw new HttpError(503, "Google road route is unavailable");
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403)
+      throw new HttpError(503, "Google Routes API access is denied; check the server key, API enablement and restrictions");
+    if (response.status === 429)
+      throw new HttpError(503, "Google Routes API quota is exhausted; retry later");
+    throw new HttpError(503, "Google road route is unavailable; retry later");
+  }
   let route;
   try {
     route = googleResponse.parse(await response.json()).routes[0];

@@ -302,6 +302,15 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                               color: Color(0xFF4B5563),
                             ),
                           ),
+                        if (routeError != null && destinationPosition != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: loadingRoute ? null : refreshRoute,
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Retry road route'),
+                            ),
+                          ),
                         const SizedBox(height: 16),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(22),
@@ -318,6 +327,11 @@ class _PickupNavigationViewState extends State<PickupNavigationView> {
                                       zoom: 15,
                                     ),
                                     markers: {
+                                      if (routePoints.isNotEmpty)
+                                        Marker(
+                                          markerId: const MarkerId('rider'),
+                                          position: routePoints.first,
+                                        ),
                                       Marker(
                                         markerId: MarkerId(
                                           widget.pickup ? 'pickup' : 'delivery',
