@@ -1,26 +1,25 @@
-import { createClient } from "@supabase/supabase-js";
+import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { HttpError } from "../errors.js";
 import { logEvent } from "../logger.js";
 
 export const imageStorageReady = () =>
-  !!(
-    process.env.SUPABASE_URL &&
-    (process.env.SUPABASE_SECRET_KEY ||
-      process.env.SUPABASE_SERVICE_ROLE_KEY) &&
-    process.env.SUPABASE_STORAGE_BUCKET
-  );
+  !!(process.env.AWS_REGION && process.env.AWS_S3_BUCKET && process.env.AWS_PUBLIC_MEDIA_BASE_URL);
 
-function storageClient() {
-  if (!imageStorageReady())
-    throw new HttpError(
-      503,
-      "Configure Supabase image storage in the backend environment",
-    );
-  return createClient(
-    process.env.SUPABASE_URL!,
-    (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!,
-    { auth: { persistSession: false, autoRefreshToken: false } },
-  );
+function storageConfig() {
+  const region = process.env.AWS_REGION;
+  const bucket = process.env.AWS_S3_BUCKET;
+  const base = process.env.AWS_PUBLIC_MEDIA_BASE_URL;
+  if (!region || !bucket || !base)
+    throw new HttpError(503, "Configure AWS S3 media storage in the backend environment");
+  let url: URL;
+  try {
+    url = new URL(base);
+  } catch {
+    throw new HttpError(503, "Configure an HTTPS public media URL");
+  }
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash)
+    throw new HttpError(503, "Configure an HTTPS public media URL");
+  return { region, bucket, base: url.href.replace(/\/+$/, "") };
 }
 
 export async function saveImage(path: string, image: Buffer) {
@@ -32,37 +31,28 @@ export async function saveMedia(
   image: Buffer,
   contentType: "image/jpeg" | "video/mp4",
 ) {
-  const client = storageClient();
-  const name = process.env.SUPABASE_STORAGE_BUCKET!;
-  const bucket = await client.storage.getBucket(name);
-  if (bucket.error || !bucket.data?.public)
-    throw new HttpError(
-      503,
-      "Media storage bucket must exist and allow public downloads",
-    );
-  const files = client.storage.from(name);
-  const { error } = await files.upload(path, image, {
-    contentType,
-    cacheControl: "86400",
-    upsert: false,
-  });
-  if (error) {
-    logEvent("error", "storage.upload_failed", { provider: "supabase" });
-    throw new HttpError(
-      502,
-      "Media upload failed. Check Supabase bucket access and allowed file types.",
-    );
+  const { region, bucket, base } = storageConfig();
+  if (!/^(notification-media\/[a-f0-9-]+\.jpg|splash-videos\/[a-f0-9-]+\.mp4)$/.test(path))
+    throw new HttpError(400, "Invalid media storage path");
+  const client = new S3Client({ region });
+  try {
+    await client.send(new PutObjectCommand({
+      Bucket: bucket, Key: path, Body: image, ContentType: contentType,
+      CacheControl: "public, max-age=86400", IfNoneMatch: "*",
+    }));
+  } catch {
+    logEvent("error", "storage.upload_failed", { provider: "s3" });
+    throw new HttpError(502, "Media upload to AWS S3 failed");
   }
-  logEvent("info", "storage.image_uploaded", {
-    provider: "supabase",
-    bytes: image.length,
-  });
+  logEvent("info", "storage.image_uploaded", { provider: "s3", bytes: image.length });
   return {
-    url: files.getPublicUrl(path).data.publicUrl,
+    url: `${base}/${path}`,
     remove: async () => {
-      const result = await files.remove([path]);
-      if (result.error)
-        logEvent("error", "storage.cleanup_failed", { provider: "supabase" });
+      try {
+        await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: path }));
+      } catch {
+        logEvent("error", "storage.cleanup_failed", { provider: "s3" });
+      }
     },
   };
 }

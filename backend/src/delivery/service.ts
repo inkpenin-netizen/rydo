@@ -6,6 +6,7 @@ import { HttpError } from '../errors.js';
 import { bookingInput, quoteInput, hash, numeric, publicBase, photoLink, type Environment, type Captain, partnerConfig } from './config.js';
 import { priceRoute } from './pricing.js';
 import { dispatchContext, withinPickupRadius, withinStopRadius } from './dispatch.js';
+import { awsDeliverySettings, awsDeliverySettingsEnabled } from './settings-store.js';
 const include = { quote: true, photos: { select: { id: true, stage: true, createdAt: true } }, events: { orderBy: { version: 'asc' as const } } } as const;
 export type Order = Prisma.DeliveryOrderGetPayload<{ include: typeof include }>;
 const eventNames: Record<string, string> = { accepted: 'rider_assigned', picked_up: 'picked_up', delivered: 'delivered', failed: 'failed', cancelled: 'cancelled', return_requested: 'return_requested', returned: 'returned' };
@@ -29,7 +30,9 @@ export function captainOrder(o: Order) {
     returnRequired: !!o.pickupAt && ['failed', 'return_requested'].includes(o.status), partner: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? 'demo' : 'urpharmacy', environment: o.environment };
 }
 export async function createQuote(db: PrismaClient, environment: Environment, raw: unknown) {
-  const body = quoteInput.parse(raw), pricing = await db.deliveryPricing.findUnique({ where: { environment } });
+  const body = quoteInput.parse(raw), pricing = awsDeliverySettingsEnabled()
+    ? await awsDeliverySettings().pricing(environment)
+    : await db.deliveryPricing.findUnique({ where: { environment } });
   if (!pricing) throw new HttpError(503, `Configure ${environment} delivery pricing in the admin panel`);
   const route = await priceRoute(environment, body.pickup, body.dropoff, pricing);
   const q = await db.deliveryQuote.create({ data: { ...body, ...route, environment, expiresAt: new Date(Date.now() + 600000) } });

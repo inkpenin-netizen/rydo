@@ -37,7 +37,7 @@ export async function checkConnections(db: PrismaClient) {
     imageStorageReady() ? "info" : "warn",
     "storage.configuration",
     {
-      provider: "supabase",
+      provider: "s3",
       configured: imageStorageReady(),
     },
   );

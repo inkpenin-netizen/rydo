@@ -1,5 +1,7 @@
 import { partnerRoutes, deliveryPublicRoutes, deliveryAdminRoutes } from './delivery/routes.js';
 import { publicSplashRoutes, splashRoutes } from './app-content/routes.js';
+import { DynamoSplashStore, PrismaSplashStore, type SplashStore } from './app-content/store.js';
+import { publicMediaRoutes } from './public-media.js';
 import express, {
   type Request,
   type Response,
@@ -66,10 +68,12 @@ const log = (
   details: Prisma.InputJsonValue = {},
 ) => db.auditLog.create({ data: { actorId, action, resourceId, details } });
 
-export function createApp(db: PrismaClient, config: Config) {
+export function createApp(db: PrismaClient, config: Config, splashStore?: SplashStore) {
   if (config.DEMO_MODE === "true" && config.NODE_ENV === "production")
     throw new Error("Demo mode must not run in production");
   const app = express();
+  const splash = splashStore ?? (process.env.AWS_SPLASH_STORAGE_ENABLED === 'true'
+    ? new DynamoSplashStore() : new PrismaSplashStore(db));
   // Render puts one reverse proxy in front of the service. Trust only that
   // hop so rate limiting uses the client IP without trusting arbitrary headers.
   if (process.env.RENDER === "true") app.set("trust proxy", 1);
@@ -255,7 +259,8 @@ export function createApp(db: PrismaClient, config: Config) {
   });
   app.use("/api/partners/urpharmacy/v1", partnerRoutes(db));
   app.use("/api/delivery", deliveryPublicRoutes(db));
-  app.use("/api/public", publicSplashRoutes(db));
+  app.use("/api/public", publicSplashRoutes(splash));
+  app.use("/api/public", publicMediaRoutes());
   app.use("/api", mobileNotifications(db));
   app.use("/api", async (req: AuthRequest, _res, next) => {
     let claims;
@@ -294,7 +299,7 @@ export function createApp(db: PrismaClient, config: Config) {
     };
   app.use("/api/admin/delivery", deliveryAdminRoutes(db, requirePermission, config.CAPTAIN_DELIVERY_ENVIRONMENT ?? "live"));
   app.use("/api/admin", captainAdminRoutes(db, requirePermission));
-  app.use("/api/admin/splash", splashRoutes(db, requirePermission));
+  app.use("/api/admin/splash", splashRoutes(splash, requirePermission));
   app.use("/api/admin", mediaRoutes(db, requirePermission));
   app.use(
     "/api/demo",

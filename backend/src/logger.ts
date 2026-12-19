@@ -15,8 +15,8 @@ export function logEvent(
     "firebase.authentication_failed": "Firebase authentication failed",
     "firebase.disabled": "Firebase disabled",
     "storage.configuration": details.configured
-      ? "Supabase image storage configured"
-      : "Supabase image storage not configured",
+      ? "AWS S3 media storage configured"
+      : "AWS S3 media storage not configured",
     "notifications.delivery_configuration": details.firebaseEnabled
       ? "Notifications configured. Start the worker to send campaigns."
       : "Notifications disabled",
@@ -33,7 +33,7 @@ export function logEvent(
     "notification.campaign_results": `Campaign finished: ${details.accepted} accepted, ${details.unsuccessful} unsuccessful`,
     "notification.test_accepted": "Firebase accepted test notification",
     "notification.test_failed": "Test notification failed",
-    "storage.image_uploaded": "Image uploaded to Supabase",
+    "storage.image_uploaded": "Media uploaded to AWS S3",
     "storage.upload_failed": "Image upload failed",
     "storage.cleanup_failed": "Could not remove temporary image",
   };

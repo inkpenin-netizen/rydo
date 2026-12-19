@@ -1,11 +1,13 @@
 import express, { Router, type Request, type RequestHandler } from 'express';
-import { Prisma, type PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { rateLimit } from 'express-rate-limit';
 import { HttpError } from '../errors.js';
 import { apiEnvironment, bookingInput, quoteInput, captainInput, equal, hash, secret, sign, partnerConfig, type Environment } from './config.js';
 import { book, cancel, captainOrder, createQuote, getOrder, listForCaptain, move, partnerOrder, partnerStatus } from './service.js';
 import { dispatchInput, dispatchSettings } from './dispatch.js';
+import { awsDeliverySettings, awsDeliverySettingsEnabled } from './settings-store.js';
+import { claimBridgeNonce } from './bridge-nonce.js';
 type PartnerRequest = Request & { environment?: Environment };
 export function partnerRoutes(db: PrismaClient) {
   const r = Router();
@@ -32,8 +34,14 @@ export function bridgeRoutes(db: PrismaClient) {
     const expected = sign(secret(`DELIVERY_${body.environment.toUpperCase()}_BRIDGE_SECRET`), `${timestamp}.${nonce}.${hash(raw)}`);
     if (!equal(signature, expected)) throw new HttpError(401, 'Invalid bridge signature');
     if (body.environment === 'live' && (process.env.URPHARMACY_LIVE_ENABLED !== 'true' || process.env.DELIVERY_LIVE_BRIDGE_ENABLED !== 'true')) throw new HttpError(503, 'Live rider bridge is disabled');
-    try { await db.deliveryBridgeNonce.create({ data: { id: `${body.environment}:${nonce}`, expiresAt: new Date(Date.now() + 120000) } }); }
-    catch (error) { if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new HttpError(409, 'Bridge request replayed'); throw error; }
+    if (process.env.AWS_BRIDGE_NONCE_ENABLED === 'true') await claimBridgeNonce(body.environment, nonce);
+    else {
+      try { await db.deliveryBridgeNonce.create({ data: { id: `${body.environment}:${nonce}`, expiresAt: new Date(Date.now() + 120000) } }); }
+      catch (error) {
+        if ((error as { code?: string }).code === 'P2002') throw new HttpError(409, 'Bridge request replayed');
+        throw error;
+      }
+    }
     if (body.operation === 'list') { res.json((await listForCaptain(db, body.environment, body.captain)).map(captainOrder)); return; }
     if (!body.id) throw new HttpError(400, 'Booking ID required');
     if (body.operation === 'action') { res.json(captainOrder(await move(db, body.environment, body.captain, body.id, body.data))); return; }
@@ -84,7 +92,7 @@ export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) =>
   });
   r.get('/', permission('delivery.view'), async (_req, res) => {
     const [pricing, orders, pending, failed] = await Promise.all([
-      db.deliveryPricing.findMany(), db.deliveryOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, externalOrderId: true, environment: true, captainId: true, status: true, failureReason: true, createdAt: true, assignmentDeadline: true } }),
+      awsDeliverySettingsEnabled() ? Promise.all(['test', 'live'].map(env => awsDeliverySettings().pricing(env))).then(rows => rows.filter(row => row !== null)) : db.deliveryPricing.findMany(), db.deliveryOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, externalOrderId: true, environment: true, captainId: true, status: true, failureReason: true, createdAt: true, assignmentDeadline: true } }),
       db.deliveryEvent.count({ where: { deliveredAt: null } }), db.deliveryEvent.count({ where: { deliveredAt: null, attempts: { gt: 0 } } }),
     ]);
     const readiness = ['test', 'live'].map(env => { let webhookReady = false; try { partnerConfig(env as Environment); webhookReady = true; } catch {} return { environment: env, webhookReady }; });
@@ -94,6 +102,11 @@ export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) =>
   r.put('/dispatch/:environment', permission('delivery.manage'), async (req, res) => {
     const environment = z.enum(['test', 'live']).parse(req.params.environment);
     const data = dispatchInput.parse(req.body);
+    if (awsDeliverySettingsEnabled()) {
+      res.json(await awsDeliverySettings().saveDispatch(environment, data,
+        (req as Request & { identity: { id: string } }).identity.id));
+      return;
+    }
     const result = await db.$transaction(async tx => {
       const settings = await tx.deliveryDispatchSettings.upsert({ where: { environment },
         create: { environment, ...data }, update: data });
@@ -107,6 +120,11 @@ export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) =>
   });
   r.put('/pricing/:environment', permission('delivery.manage'), async (req, res) => {
     const environment = z.enum(['test', 'live']).parse(req.params.environment), data = pricingInput.parse(req.body);
+    if (awsDeliverySettingsEnabled()) {
+      res.json(await awsDeliverySettings().savePricing(environment, data,
+        (req as Request & { identity: { id: string } }).identity.id));
+      return;
+    }
     const result = await db.$transaction(async tx => {
       const pricing = await tx.deliveryPricing.upsert({ where: { environment }, create: { environment, ...data }, update: { ...data, version: { increment: 1 } } });
       await tx.auditLog.create({ data: { actorId: (req as Request & { identity: { id: string } }).identity.id, action: 'delivery.pricing_updated', resourceId: environment, details: { ...data, version: pricing.version } } }); return pricing;

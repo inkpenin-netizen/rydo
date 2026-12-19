@@ -1,5 +1,4 @@
 import { Router, type Request, type RequestHandler } from "express";
-import type { PrismaClient } from "@prisma/client";
 import multer from "multer";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -10,21 +9,19 @@ import {
   saveMedia,
 } from "../notifications/image-storage.js";
 import { isMp4 } from "./mp4.js";
+import type { SplashStore } from './store.js';
 
-export function publicSplashRoutes(db: PrismaClient) {
+export function publicSplashRoutes(store: SplashStore) {
   const router = Router();
   router.get("/captain/splash", async (_req, res) => {
-    const config = await db.appSplash.findUnique({
-      where: { id: "captain" },
-      include: { video: true },
-    });
-    res.json({ videoUrl: config?.video?.url ?? null });
+    const video = await store.current();
+    res.json({ videoUrl: video?.url ?? null });
   });
   return router;
 }
 
 export function splashRoutes(
-  db: PrismaClient,
+  store: SplashStore,
   permission: (value: string) => RequestHandler,
 ) {
   const router = Router();
@@ -33,15 +30,9 @@ export function splashRoutes(
     limits: { fileSize: 20 * 1024 * 1024, files: 1, fields: 0 },
   }).single("video");
   router.get("/", permission("app-content.view"), async (_req, res) => {
-    const [config, videos] = await Promise.all([
-      db.appSplash.findUnique({
-        where: { id: "captain" },
-        include: { video: true },
-      }),
-      db.splashVideo.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
-    ]);
+    const [current, videos] = await Promise.all([store.current(), store.videos()]);
     res.json({
-      current: config?.video ?? null,
+      current,
       videos,
       storageReady: imageStorageReady(),
     });
@@ -74,21 +65,8 @@ export function splashRoutes(
       const storagePath = `splash-videos/${id}.mp4`;
       const file = await saveMedia(storagePath, req.file.buffer, "video/mp4");
       try {
-        const video = await db.$transaction(async (tx) => {
-          const video = await tx.splashVideo.create({
-            data: { id, url: file.url, storagePath, bytes: req.file!.size },
-          });
-          await tx.auditLog.create({
-            data: {
-              actorId: (req as Request & { identity: { id: string } }).identity
-                .id,
-              action: "splash.uploaded",
-              resourceId: id,
-              details: { bytes: req.file!.size },
-            },
-          });
-          return video;
-        });
+        const video = { id, url: file.url, storagePath, bytes: req.file!.size, createdAt: new Date().toISOString() };
+        await store.addVideo(video, (req as Request & { identity: { id: string } }).identity.id);
         res.status(201).json(video);
       } catch (error) {
         await file.remove().catch(() => {});
@@ -101,29 +79,8 @@ export function splashRoutes(
       .object({ videoId: z.uuid().nullable() })
       .strict()
       .parse(req.body);
-    if (
-      videoId &&
-      !(await db.splashVideo.findUnique({ where: { id: videoId } }))
-    )
-      throw new HttpError(404, "Video not found");
-    const config = await db.$transaction(async (tx) => {
-      const config = await tx.appSplash.upsert({
-        where: { id: "captain" },
-        create: { id: "captain", videoId },
-        update: { videoId },
-        include: { video: true },
-      });
-      await tx.auditLog.create({
-        data: {
-          actorId: (req as Request & { identity: { id: string } }).identity.id,
-          action: videoId ? "splash.published" : "splash.reset",
-          resourceId: "captain",
-          details: { videoId },
-        },
-      });
-      return config;
-    });
-    res.json({ current: config.video });
+    const current = await store.publish(videoId, (req as Request & { identity: { id: string } }).identity.id);
+    res.json({ current });
   });
   return router;
 }
