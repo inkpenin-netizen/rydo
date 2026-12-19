@@ -137,7 +137,7 @@ function SplashEditor() {
                 {!config.data.storageReady && (
                   <p className="error">
                     Video storage is not configured. Configure the backend
-                    Supabase media bucket to enable uploads.
+                    AWS S3 media bucket to enable uploads.
                   </p>
                 )}
                 <label>

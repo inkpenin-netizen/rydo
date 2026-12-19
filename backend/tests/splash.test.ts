@@ -31,6 +31,21 @@ test("splash publish is protected; public clients see only published video; rese
   };
   let current: typeof video | null = null;
   const actions: string[] = [];
+  const splashStore: any = {
+    current: async () => current,
+    videos: async () => [video],
+    video: async (id: string) => id === video.id ? video : null,
+    addVideo: async () => {},
+    publish: async (id: string | null) => {
+      if (id && id !== video.id) {
+        const { HttpError } = await import('../src/errors.js');
+        throw new HttpError(404, 'Video not found');
+      }
+      current = id ? video : null;
+      actions.push(id ? 'splash.published' : 'splash.reset');
+      return current;
+    },
+  };
   const db: any = {
     session: {
       findUnique: async ({ where }: any) => ({
@@ -46,31 +61,12 @@ test("splash publish is protected; public clients see only published video; rese
         },
       }),
     },
-    appSplash: {
-      findUnique: async () => (current ? { video: current } : null),
-      upsert: async ({ update }: any) => {
-        current = update.videoId ? video : null;
-        return { video: current };
-      },
-    },
-    splashVideo: {
-      findUnique: async ({ where }: any) =>
-        where.id === video.id ? video : null,
-      findMany: async () => [video],
-    },
-    auditLog: {
-      create: async ({ data }: any) => {
-        actions.push(data.action);
-        return data;
-      },
-    },
-    $transaction: async (run: any) => run(db),
   };
   const server = createApp(db as PrismaClient, {
     JWT_SECRET: secret,
     ADMIN_ORIGIN: "http://localhost:3000",
     NODE_ENV: "test",
-  }).listen(0, "127.0.0.1");
+  }, splashStore).listen(0, "127.0.0.1");
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
   const call = (path: string, method = "GET", body?: unknown, role?: string) =>

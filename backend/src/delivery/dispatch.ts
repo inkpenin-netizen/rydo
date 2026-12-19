@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { straightDistance } from './pricing.js';
+import { awsDeliverySettings, awsDeliverySettingsEnabled } from './settings-store.js';
 
 export const dispatchInput = z.object({
   radiusEnabled: z.boolean(),
@@ -16,6 +17,9 @@ export const maxLocationAgeMs = 120000;
 export const maxLocationAccuracyMeters = 200;
 type DB = PrismaClient | Prisma.TransactionClient;
 export async function dispatchSettings(db: DB, environment: string) {
+  if (awsDeliverySettingsEnabled())
+    return await awsDeliverySettings().dispatch(environment)
+      ?? { environment, radiusEnabled: true, radiusMeters: 5000 };
   return await db.deliveryDispatchSettings.findUnique({ where: { environment } })
     ?? { environment, radiusEnabled: true, radiusMeters: 5000 };
 }

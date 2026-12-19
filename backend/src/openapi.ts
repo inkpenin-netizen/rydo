@@ -226,7 +226,7 @@ export const openapi = {
     },
     "/api/admin/notifications/upload-image": {
       post: operation(
-        "Validate, center-crop and compress raster image, then store in Supabase Storage; notifications.upload",
+        "Validate, center-crop and compress raster image, then store in AWS S3; notifications.upload",
         {
           required: true,
           content: {

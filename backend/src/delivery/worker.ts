@@ -17,7 +17,8 @@ try {
     try {
       await lock.query('SELECT 1');
       await expireUnassigned(db);
-      await db.deliveryBridgeNonce.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+      if (process.env.AWS_BRIDGE_NONCE_ENABLED !== 'true')
+        await db.deliveryBridgeNonce.deleteMany({ where: { expiresAt: { lt: new Date() } } });
       const events = await db.deliveryEvent.findMany({ where: { deliveredAt: null, nextAttemptAt: { lte: new Date() } }, orderBy: { createdAt: 'asc' }, take: 100 });
       for (const event of events) { if (stopping) break; await lock.query('SELECT 1'); await deliverEvent(db, event); }
     } catch { logEvent('error', 'delivery.worker_iteration_failed'); }
