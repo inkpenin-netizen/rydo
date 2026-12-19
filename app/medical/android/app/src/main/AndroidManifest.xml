@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:label="medical"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

@@ -205,9 +205,12 @@ class _ModuleScreenState extends State<ModuleScreen> {
             _refreshUnreadNotifications();
           }
         });
-        orderTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+        orderTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
           setState(() {});
-          if (ModalRoute.of(context)?.isCurrent == true) refreshOrder();
+          if (ModalRoute.of(context)?.isCurrent == true) {
+            refreshOrder();
+            if (timer.tick % 5 == 0) _refreshAdminAvailability();
+          }
         });
       } else {
         online = true;
@@ -312,6 +315,26 @@ class _ModuleScreenState extends State<ModuleScreen> {
         });
       }
     });
+  }
+
+  bool _refreshingAdminAvailability = false;
+  Future<void> _refreshAdminAvailability() async {
+    if (_refreshingAdminAvailability || api.token == null) return;
+    _refreshingAdminAvailability = true;
+    try {
+      final profile = await api.profile();
+      if (!mounted || profile == null) return;
+      final value = profile['online'] == true;
+      if (value != online) {
+        setState(() => online = value);
+        api.availabilityChanges.value = value;
+        await refreshOrder();
+      }
+    } catch (_) {
+      // Existing dashboard requests handle connection and session errors.
+    } finally {
+      _refreshingAdminAvailability = false;
+    }
   }
 
   Future<void> refreshDashboard() async {

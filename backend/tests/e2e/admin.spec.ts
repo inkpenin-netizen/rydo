@@ -28,10 +28,10 @@ test("unified captain pages load from the same authenticated API", async ({ page
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Workspace overview" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Operations overview" })).toBeVisible();
   for (const [route, heading, endpoint] of [
-    ["/captains", "App captains", "/api/admin/captains"],
-    ["/delivery", "App deliveries", "/api/admin/delivery"],
+    ["/captains", "App riders", "/api/admin/captains"],
+    ["/delivery", "Orders & deliveries", "/api/admin/delivery"],
     ["/captain-support", "App support", "/api/admin/captain-support"],
   ]) {
     const response = page.waitForResponse(r => new URL(r.url()).pathname === endpoint && r.request().method() === "GET");
@@ -46,19 +46,22 @@ test("admin changes pickup radius and switches the distance filter off", async (
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Workspace overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible();
   await page.goto('/delivery');
+  await page.getByRole('button', { name: 'Pickup radius', exact: true }).click();
   const form = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Live deliveries', exact: true }) });
   await expect(form.getByLabel('live pickup radius in metres')).toHaveValue('5000');
   await form.getByLabel('live pickup radius in metres').fill('7000');
   await form.getByRole('button', { name: 'Save radius settings' }).click();
   await expect(form.getByRole('status')).toHaveText('Radius settings saved.');
   await page.reload();
+  await page.getByRole('button', { name: 'Pickup radius', exact: true }).click();
   await expect(form.getByLabel('live pickup radius in metres')).toHaveValue('7000');
   await form.getByRole('checkbox').uncheck();
   await form.getByRole('button', { name: 'Save radius settings' }).click();
   await expect(form.getByText('Saved: Distance filter off', { exact: true })).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Pickup radius', exact: true }).click();
   await expect(form.getByRole('checkbox')).not.toBeChecked();
   await form.getByRole('checkbox').check();
   await form.getByLabel('live pickup radius in metres').fill('5000');
@@ -74,7 +77,7 @@ test("admin creates a role, a restricted account and a notification draft", asyn
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Workspace overview" }),
+    page.getByRole("heading", { name: "Operations overview" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Roles & permissions" }).click();
   await page.getByRole("button", { name: "Create role", exact: true }).click();
@@ -94,7 +97,7 @@ test("admin creates a role, a restricted account and a notification draft", asyn
   await expect(
     page.getByText(`viewer-${email}`, { exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Notifications", exact: true }).click();
+  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole("link", { name: "Notifications", exact: true }).click();
   await page.getByRole("link", { name: "Create campaign" }).click();
   await page
     .getByLabel("Internal campaign name")
@@ -151,7 +154,7 @@ test("admin creates a role, a restricted account and a notification draft", asyn
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Workspace overview" }),
+    page.getByRole("heading", { name: "Operations overview" }),
   ).toBeVisible();
   await page.goto("/admins");
   await expect(

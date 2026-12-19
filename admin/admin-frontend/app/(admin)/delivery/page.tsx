@@ -6,7 +6,9 @@ import { Guard } from "../../../components/shell";
 import { CreateAppOrder } from "../../../features/create-app-order";
 import { PricingForm, type DeliveryPricing } from "../../../features/delivery-pricing";
 
-type Order = { id: string; externalOrderId: string; environment: string; status: string; captainId: string | null; failureReason: string | null; createdAt: string; assignmentDeadline?: string };
+import { OrderStatusControl, type ManagedOrder } from "../../../features/captain-status-controls";
+
+type Order = ManagedOrder & { id: string; externalOrderId: string; environment: string; status: string; captainId: string | null; failureReason: string | null; createdAt: string; assignmentDeadline?: string };
 type Dispatch = { environment: string; radiusEnabled: boolean; radiusMeters: number };
 export default function Page() { return <Guard permission="delivery.view"><Deliveries /></Guard>; }
 
@@ -65,6 +67,6 @@ function Deliveries() {
     <p>Quotes use the saved rate for their environment. Test and live pricing are separate.{orderEnvironment && ` New app orders use ${orderEnvironment} pricing.`}</p>
     <div className="settings-grid">{(["live", "test"] as const).map(environment => <PricingForm key={environment} environment={environment}
       pricing={data.data?.pricing.find(item => item.environment === environment)} canManage={canManage} />)}</div></div></section>
-    <div hidden={panel !== "orders"} className="card" style={{ overflowX: "auto" }}><h2>Recent bookings</h2><table><thead><tr><th>Booking</th><th>Environment</th><th>Rider</th><th>Status</th><th>Created</th><th>Offer expires</th></tr></thead><tbody>{orders.map(o => <tr key={o.id}><td>{o.externalOrderId}<br /><small>{o.id}</small></td><td>{o.environment}</td><td>{o.captainId || "Unassigned"}</td><td>{o.status}{o.failureReason && <><br />{o.failureReason}</>}</td><td>{new Date(o.createdAt).toLocaleString()}</td><td>{o.status === "requested" && o.assignmentDeadline ? new Date(o.assignmentDeadline).toLocaleString() : "—"}</td></tr>)}</tbody></table>{orders.length === 0 && <p>No bookings yet.</p>}</div>
+    <div hidden={panel !== "orders"} className="card" style={{ overflowX: "auto" }}><h2>Recent bookings</h2><table><thead><tr><th>Booking</th><th>Environment</th><th>Rider</th><th>Status</th><th>Created</th><th>Offer expires</th><th>Actions</th></tr></thead><tbody>{orders.map(o => <tr key={o.id}><td>{o.externalOrderId}<br /><small>{o.id}</small></td><td>{o.environment}</td><td>{o.captain?.name || o.captainId || "Unassigned"}{o.captain?.phone && <><br />{o.captain.phone}</>}</td><td>{o.status}{o.failureReason && <><br />{o.failureReason}</>}</td><td>{new Date(o.createdAt).toLocaleString()}</td><td>{o.status === "requested" && o.assignmentDeadline ? new Date(o.assignmentDeadline).toLocaleString() : "—"}</td><td>{canManage && <OrderStatusControl key={`${o.id}:${o.version}`} order={o} />}</td></tr>)}</tbody></table>{orders.length === 0 && <p>No bookings yet.</p>}</div>
   </section>;
 }

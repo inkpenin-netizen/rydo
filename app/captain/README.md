@@ -6,6 +6,16 @@ the former standalone server code has been removed.
 
 ## Connect a physical phone to Render
 
+Release signing uses `android/key.properties` (ignored by Git) or the
+`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD` environment variables. See `android/key.properties.example`.
+Debug signing is never used for release. Keep the keystore and its passwords in
+a secure backup so future APK updates use the same certificate.
+
+Android Maps configuration uses `GOOGLE_MAPS_ANDROID_API_KEY`, a Gradle property
+with that name, or `mapsApiKey` in `key.properties`. It no longer reads the backend
+`.env`. Restrict this key to `app.pickus.pickus` and the release signing SHA-1.
+
 Build the installed app against the hosted backend:
 
     flutter build apk --release --dart-define=CAPTAIN_API_URL=https://rydo-k9sq.onrender.com

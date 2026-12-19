@@ -26,7 +26,7 @@ export function captainOrder(o: Order) {
     deliveryKm: o.quote.distanceMeters / 1000,
     deliveryRouteKm: o.quote.distanceSource === 'road_route' ? o.quote.distanceMeters / 1000 : null,
     estimatedMinutes: Math.ceil(o.quote.durationSeconds / 60), createdAt: o.createdAt, expiresAt: o.assignmentDeadline,
-    events: o.events.map(e => ({ status: (e.payload as any).internalStatus, at: e.createdAt.toISOString() })), failureReason: o.failureReason,
+    events: o.events.filter(e => e.type !== 'rider_location').map(e => ({ status: (e.payload as any).internalStatus, at: e.createdAt.toISOString() })), failureReason: o.failureReason,
     returnRequired: !!o.pickupAt && ['failed', 'return_requested'].includes(o.status), partner: o.environment === 'test' && o.externalOrderId.startsWith('demo:') ? 'demo' : 'urpharmacy', environment: o.environment };
 }
 export async function createQuote(db: PrismaClient, environment: Environment, raw: unknown) {
@@ -96,9 +96,10 @@ export async function listForCaptain(db: PrismaClient, environment: Environment,
 }
 const actionInput = z.object({ action: z.enum(['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested', 'returned']),
   sealIntact: z.boolean().optional(), proofType: z.literal('photo').optional(), photo: z.string().max(470000).optional(), reason: z.enum(['rider_cancelled', 'customer_not_reachable']).optional() }).strict();
-export async function move(db: PrismaClient, environment: Environment, c: Captain, id: string, raw: unknown) {
+export async function move(db: PrismaClient, environment: Environment, c: Captain, id: string, raw: unknown,
+  admin?: { actorId: string; reason: string; expectedVersion: number }) {
   const body = actionInput.parse(raw); let photo: Buffer | undefined;
-  if (['picked_up', 'delivered', 'returned'].includes(body.action)) {
+  if (!admin && ['picked_up', 'delivered', 'returned'].includes(body.action)) {
     if (!body.photo?.match(/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/)) throw new HttpError(400, 'A JPEG proof photo is required');
     try { photo = await sharp(Buffer.from(body.photo.split(',')[1], 'base64'), { limitInputPixels: 12000000, failOn: 'error' }).rotate().resize(1024, 1024, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 65 }).toBuffer(); if (photo.length > 350000) throw new Error('Too large'); }
     catch { throw new HttpError(400, 'Invalid photo; retake the photo'); }
@@ -110,13 +111,15 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     if (account) {
       if ((account.settings as Record<string, unknown>)?.testOnly === true && environment !== 'test')
         throw new HttpError(403, 'This account is for the test environment only.');
-      if (!account.active) throw new HttpError(403, 'Rider account is unavailable');
+      if (!account.active && !admin) throw new HttpError(403, 'Rider account is unavailable');
       const vehicle = account.vehicle as Record<string, unknown>, kyc = account.kyc as Record<string, unknown>;
       c = { id: account.id, name: account.name, phone: account.phone, online: account.online, vehicleNumber: String(vehicle.plate ?? ''), kycApproved: kyc.status === 'approved' };
     }
     await tx.$queryRaw`SELECT id FROM "DeliveryOrder" WHERE id = ${id} FOR UPDATE`;
     const o = await getOrder(tx, environment, id), next = body.action;
-    if (o.captainId === c.id && o.events.some(e => (e.payload as any).internalStatus === next)) return o;
+    if (admin && (o.captainId !== c.id || o.version !== admin.expectedVersion)) throw new HttpError(409, 'Order changed. Refresh before updating its status.');
+    if (admin && body.action === 'accepted') throw new HttpError(400, 'Assign orders through the dispatch workflow');
+    if (!admin && o.captainId === c.id && o.events.some(e => (e.payload as any).internalStatus === next)) return o;
     if (next === 'accepted') {
       if (o.status !== 'requested' || o.assignmentDeadline <= new Date()) throw new HttpError(409, 'Order is no longer available');
       if (!c.vehicleNumber) throw new HttpError(400, 'Register your vehicle before accepting an order');
@@ -127,14 +130,14 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     } else if (o.captainId !== c.id) throw new HttpError(404, 'Order not found');
     const transitions: Record<string, string[]> = { requested: ['accepted'], accepted: ['at_pickup', 'failed'], at_pickup: ['picked_up', 'failed'], picked_up: ['at_delivery'], at_delivery: ['delivered', 'failed'], failed: ['return_requested'], return_requested: ['returned'] };
     if (!(transitions[o.status] ?? []).includes(next)) throw new HttpError(409, `Cannot move ${o.status} to ${next}`);
-    if (['at_pickup', 'picked_up', 'at_delivery', 'delivered'].includes(next)) {
+    if (!admin && ['at_pickup', 'picked_up', 'at_delivery', 'delivered'].includes(next)) {
       const captainLocation = await tx.captainAccount.findUnique({ where: { id: c.id } });
       const stop = ['at_pickup', 'picked_up'].includes(next) ? o.pickup : o.dropoff;
       if (!withinStopRadius(captainLocation, stop))
         throw new HttpError(409, `Move within 200 m of the ${['at_pickup', 'picked_up'].includes(next) ? 'pickup' : 'delivery'} location and refresh precise GPS before confirming.`);
     }
-    if (next === 'picked_up' && body.sealIntact !== true) throw new HttpError(400, 'Confirm the package seal');
-    if (next === 'delivered' && body.proofType !== 'photo') throw new HttpError(400, 'Photo proof is required');
+    if (!admin && next === 'picked_up' && body.sealIntact !== true) throw new HttpError(400, 'Confirm the package seal');
+    if (!admin && next === 'delivered' && body.proofType !== 'photo') throw new HttpError(400, 'Photo proof is required');
     if (next === 'failed' && body.reason !== (o.pickupAt ? 'customer_not_reachable' : 'rider_cancelled')) throw new HttpError(400, 'Use the appropriate failure reason');
     if (next === 'return_requested' && !o.pickupAt) throw new HttpError(409, 'No parcel needs returning');
     const data: Prisma.DeliveryOrderUpdateInput = { status: next, version: { increment: 1 } };
@@ -143,7 +146,9 @@ export async function move(db: PrismaClient, environment: Environment, c: Captai
     if (['delivered', 'returned'].includes(next) || (next === 'failed' && !o.pickupAt)) data.activeCaptainKey = null;
     const savedPhoto = photo ? await tx.deliveryPhoto.create({ data: { orderId: id, stage: next, content: Uint8Array.from(photo) } }) : null;
     const updated = await tx.deliveryOrder.update({ where: { id }, data, include });
-    await addEvent(tx, updated, eventNames[next] ?? 'status_updated', savedPhoto?.id); return getOrder(tx, environment, id);
+    await addEvent(tx, updated, eventNames[next] ?? 'status_updated', savedPhoto?.id);
+    if (admin) await tx.auditLog.create({ data: { actorId: admin.actorId, action: 'delivery.status_overridden', resourceId: id, details: { captainId: c.id, environment, previousStatus: o.status, status: next, reason: admin.reason, gpsAndProofOverridden: true } } });
+    return getOrder(tx, environment, id);
   }); } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new HttpError(409, 'Rider already has an active delivery'); throw error;
   }

@@ -19,6 +19,7 @@ import {
 } from "./delivery/service.js";
 import type { Environment } from "./delivery/config.js";
 import { drivingRoute } from "./delivery/navigation-route.js";
+import { publishRiderLocation } from './delivery/rider-location.js';
 
 const object = (value: Prisma.JsonValue) =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -113,11 +114,12 @@ export function captainRoutes(
     const capturedAt = new Date(body.capturedAt);
     if (Date.now() - capturedAt.getTime() > maxLocationAgeMs || capturedAt.getTime() > Date.now() + 10000)
       throw new HttpError(400, "Location is stale. Get a fresh GPS position.");
-    await db.captainAccount.updateMany({
+    const saved = await db.captainAccount.updateMany({
       where: { id: owner(req).id, OR: [{ locationUpdatedAt: null }, { locationUpdatedAt: { lt: capturedAt } }] },
       data: { latitude: body.latitude, longitude: body.longitude,
         locationAccuracy: body.accuracy, locationUpdatedAt: capturedAt },
     });
+    if (saved.count > 0) await publishRiderLocation(db, owner(req).id, environment);
     res.json({ ok: true });
   });
   r.delete("/captain/location", async (req, res) => {
@@ -752,6 +754,29 @@ export function captainAdminRoutes(
       total,
       page,
     });
+  });
+  r.patch('/captains/:id/availability', permission('captains.manage'), async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const body = z.object({ online: z.boolean(), expectedOnline: z.boolean(), reason: z.string().trim().min(5).max(500) }).strict().parse(req.body);
+    const saved = await db.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${id} FOR UPDATE`;
+      const captain = await tx.captainAccount.findUnique({ where: { id } });
+      if (!captain) throw new HttpError(404, 'Rider not found');
+      if (captain.online !== body.expectedOnline) throw new HttpError(409, 'Availability changed. Refresh and try again.');
+      if (body.online && (!captain.active || !object(captain.vehicle).plate))
+        throw new HttpError(409, 'An active account and registered vehicle are required to go online.');
+      if (!body.online && await tx.deliveryOrder.findFirst({ where: { captainId: id, activeCaptainKey: { not: null } }, select: { id: true } }))
+        throw new HttpError(409, 'Resolve the active delivery before setting this rider offline.');
+      const updated = await tx.captainAccount.update({ where: { id }, data: { online: body.online } });
+      await tx.mobileAccount.updateMany({ where: { firebaseUid: captain.firebaseUid, application: 'CAPTAIN' }, data: { availability: body.online ? 'ONLINE' : 'OFFLINE' } });
+      await tx.auditLog.create({ data: {
+        actorId: (req as Request & { identity: { id: string } }).identity.id,
+        action: 'captain.availability_updated', resourceId: id,
+        details: { previousOnline: captain.online, online: body.online, reason: body.reason },
+      } });
+      return updated;
+    });
+    res.json({ id: saved.id, online: saved.online });
   });
   r.patch("/captains/:id", permission("captains.manage"), async (req, res) => {
     const id = z.uuid().parse(req.params.id);

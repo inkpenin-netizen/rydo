@@ -1,5 +1,5 @@
 import "dotenv/config";
-import pg from "pg";
+import { workerLease } from "../datastore/worker-lease.js";
 import { enqueueDailyCampaigns } from "./recurrence.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { database } from "../db.js";
@@ -10,20 +10,12 @@ import { logEvent, errorCode } from "../logger.js";
 if (!firebaseReady())
   throw new Error("Configure Firebase before starting the notification worker");
 const db = database();
-// A dedicated PostgreSQL session owns the worker lock, including provider calls.
-// All worker instances use this lock so campaign processors never overlap.
-const lock = new pg.Client({
-  connectionString: process.env.DATABASE_URL,
-  connectionTimeoutMillis: 10000,
+const lock = workerLease("notifications", (error) => {
+  logEvent("error", "notification.worker_lock_lost", { code: errorCode(error) });
+  process.exit(1);
 });
 let stopping = false;
 const controller = new AbortController();
-lock.on("error", (error) => {
-  logEvent("error", "notification.worker_lock_lost", {
-    code: errorCode(error),
-  });
-  process.exit(1);
-});
 for (const signal of ["SIGINT", "SIGTERM"])
   process.on(signal, () => {
     stopping = true;
@@ -31,21 +23,16 @@ for (const signal of ["SIGINT", "SIGTERM"])
     logEvent("info", "notification.worker_stopping", { signal });
   });
 try {
-  await lock.connect();
-  const result = await lock.query(
-    "SELECT pg_try_advisory_lock(601282) AS acquired",
-  );
-  if (!result.rows[0]?.acquired)
-    throw new Error("Another notification worker is already running");
+  await lock.acquire();
   await db.$queryRaw`SELECT 1`;
   logEvent("info", "notification.worker_ready", {
-    queue: "postgresql",
+    queue: process.env.DATASTORE === "dynamodb" ? "dynamodb" : "postgresql",
     pollIntervalMs: 15000,
   });
   while (!stopping) {
     try {
       // Also verifies the lock-owning connection before each batch.
-      await lock.query("SELECT 1");
+      await lock.assertHeld();
       await enqueueDailyCampaigns(db);
       const due = await db.notificationCampaign.findMany({
         where: {
@@ -109,6 +96,6 @@ try {
   process.exitCode = 1;
 } finally {
   await db.$disconnect();
-  await lock.end();
+  await lock.close();
   logEvent("info", "notification.worker_stopped");
 }

@@ -22,7 +22,21 @@ export async function processCampaign(
     return;
   }
   if (campaign.scheduledAt && campaign.scheduledAt > new Date()) return;
-  if (campaign.status === "SCHEDULED")
+  if ((db as any).$provider === 'dynamodb') {
+    if (campaign.status === 'SCHEDULED') await db.notificationCampaign.updateMany({
+      where: { id, status: 'SCHEDULED' }, data: { status: 'PROCESSING', startedAt: new Date() },
+    });
+    // Rebuild idempotently on resume so a crash between bounded batches cannot
+    // leave an otherwise PROCESSING campaign with recipients silently missing.
+    const accounts = await db.mobileAccount.findMany({
+      where: audienceWhere(campaign.application, audienceInput.parse(campaign.audience)),
+      select: { id: true, devices: { where: { active: true }, select: { id: true } } },
+    });
+    const inbox = accounts.map(account => ({ campaignId: id, accountId: account.id }));
+    const devices = accounts.flatMap(account => account.devices.map(device => ({ campaignId: id, deviceId: device.id })));
+    for (let offset = 0; offset < inbox.length; offset += 50) await db.inAppNotification.createMany({ data: inbox.slice(offset, offset + 50), skipDuplicates: true });
+    for (let offset = 0; offset < devices.length; offset += 50) await db.notificationSubmission.createMany({ data: devices.slice(offset, offset + 50), skipDuplicates: true });
+  } else if (campaign.status === "SCHEDULED")
     await db.$transaction(
       async (tx) => {
         const claimed = await tx.notificationCampaign.updateMany({

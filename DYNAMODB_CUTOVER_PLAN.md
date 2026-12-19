@@ -2,6 +2,8 @@
 
 ## Current state
 
+Update on 19 December 2026: a complete model compatibility datastore and renewable worker leases are now implemented behind `DATASTORE=dynamodb`. See `DYNAMODB_RUNTIME_CUTOVER.md` for the verified import procedure, limitations and exact switch settings. Local DynamoDB integration tests pass. Live AWS copying and the running provider switch have not been performed; the notes below record the original migration baseline and remaining production gates.
+
 `Rydo_App` exists in AWS account `542672133448`, region `ap-south-1`. A first snapshot of all 27 application models (221 rows) was copied and row counts reconciled on 18 December 2026 using `backend/scripts/snapshot-postgres-to-dynamo.mjs --execute`. Binary document and photo fields were copied to private S3 keys under `migration-private/`. **This is a snapshot, not live replication.** The running backend still uses PostgreSQL through Prisma. Setting a DynamoDB table name in `.env` or deleting `DATABASE_URL` today will stop the API and workers. Do not retire the PostgreSQL database until the cutover checks below pass.
 
 ## Scope of the rewrite

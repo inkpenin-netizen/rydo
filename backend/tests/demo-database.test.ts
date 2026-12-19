@@ -1,3 +1,4 @@
+import { dynamoTestDatabase } from './dynamo-test-database.js';
 import "dotenv/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,15 +12,13 @@ import {
 } from "../src/demo/service.js";
 import { seedWorkspace } from "../src/demo/seed.js";
 test(
-  "PostgreSQL serializes demo dispatch and keeps fictional records isolated",
-  { skip: !process.env.TEST_DATABASE_URL },
+  `${process.env.TEST_DYNAMODB_ENDPOINT ? "DynamoDB" : "PostgreSQL"} serializes demo dispatch and keeps fictional records isolated`,
+  { skip: !process.env.TEST_DATABASE_URL && !process.env.TEST_DYNAMODB_ENDPOINT },
   async () => {
     const url = process.env.TEST_DATABASE_URL!;
-    if (!new URL(url).pathname.endsWith("_test"))
+    if (!process.env.TEST_DYNAMODB_ENDPOINT && !new URL(url).pathname.endsWith("_test"))
       throw new Error("Use an isolated test database");
-    const db = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: url }),
-    });
+    const db = process.env.TEST_DYNAMODB_ENDPOINT ? await dynamoTestDatabase() : new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
     try {
       await workspace(db);
       await changeWorkspace(db, "demo-test", "reset", (data) =>

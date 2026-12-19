@@ -1,3 +1,4 @@
+import { dynamoTestDatabase } from './dynamo-test-database.js';
 import "dotenv/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,10 +11,10 @@ import sharp from "sharp";
 import { createApp } from "../src/app.js";
 import { issueAccess } from "../src/security.js";
 
-test("PostgreSQL captain/admin share deliveries and serialize competing acceptance", { skip: !process.env.TEST_DATABASE_URL }, async () => {
+test(`${process.env.TEST_DYNAMODB_ENDPOINT ? "DynamoDB" : "PostgreSQL"} captain/admin share deliveries and serialize competing acceptance`, { skip: !process.env.TEST_DATABASE_URL && !process.env.TEST_DYNAMODB_ENDPOINT }, async () => {
   const url = process.env.TEST_DATABASE_URL!;
-  if (!new URL(url).pathname.endsWith("_test")) throw new Error("Use an isolated _test database");
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  if (!process.env.TEST_DYNAMODB_ENDPOINT && !new URL(url).pathname.endsWith("_test")) throw new Error("Use an isolated _test database");
+  const db = process.env.TEST_DYNAMODB_ENDPOINT ? await dynamoTestDatabase() : new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   const secret = randomUUID().repeat(2), origin = "http://localhost:3000";
   const previousBase = process.env.DELIVERY_PUBLIC_URL;
   process.env.DELIVERY_PUBLIC_URL = "https://api.example";
@@ -22,7 +23,7 @@ test("PostgreSQL captain/admin share deliveries and serialize competing acceptan
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
   try {
     // This disposable database is shared by sequential integration suites only.
-    await db.$executeRawUnsafe('TRUNCATE TABLE "CaptainAccount", "DeliveryQuote", "Admin", "MobileAccount" CASCADE');
+    if (!process.env.TEST_DYNAMODB_ENDPOINT) await db.$executeRawUnsafe('TRUNCATE TABLE "CaptainAccount", "DeliveryQuote", "Admin", "MobileAccount" CASCADE');
     const admin = await db.admin.create({ data: { email: "captain-db@example.com", name: "Test admin", passwordHash: "unused", superAdmin: true } });
     const session = await db.session.create({ data: { adminId: admin.id, refreshHash: randomUUID(), expiresAt: new Date(Date.now() + 3600000), userAgent: "test" } });
     const cookie = `pickus_access=${issueAccess(admin.id, session.id, secret)}`;

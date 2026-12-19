@@ -175,6 +175,7 @@ test("one backend shares KYC, orders, support and earnings between captain and a
       update: async ({ data }: any) => apply(order, data),
     },
     deliveryEvent: {
+      findFirst: async ({ where }: any) => [...order.events].reverse().find((event: any) => matches(event, where)) ?? null,
       create: async ({ data }: any) => {
         order.events.push({ ...data, createdAt: new Date() });
         return data;

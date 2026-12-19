@@ -46,13 +46,16 @@ void main() {
       ];
       final client = MockClient((request) async {
         final path = request.url.path;
-        if (path == '/api/v1/orders')
+        if (path == '/api/v1/orders') {
           return http.Response(jsonEncode(orders), 200);
-        if (path == '/api/v1/dashboard')
+        }
+        if (path == '/api/v1/dashboard') {
           return http.Response('{"online":true,"environment":"test"}', 200);
+        }
         // Location updates are covered separately; keep this test about offers.
-        if (path == '/api/v1/captain/dispatch')
+        if (path == '/api/v1/captain/dispatch') {
           return http.Response('{"online":false}', 200);
+        }
         return http.Response('{}', 200);
       });
       await http.runWithClient(() async {

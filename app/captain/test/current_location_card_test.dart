@@ -2,14 +2,47 @@ import 'package:captain/src/core/widgets/current_location_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:captain/src/core/captain_api.dart';
+import 'package:geolocator/geolocator.dart';
 
 void main() {
   const channel = MethodChannel('flutter.baseflow.com/geolocator');
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => CaptainApi.instance.currentPosition.value = null);
 
   tearDown(() {
+    CaptainApi.instance.currentPosition.value = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  testWidgets('location card reflects automatic backend location updates', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: CurrentLocationCard())),
+    );
+    CaptainApi.instance.currentPosition.value = Position(
+      latitude: 11.519647,
+      longitude: 77.436162,
+      timestamp: DateTime.now(),
+      accuracy: 15,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+    await tester.pump();
+    expect(find.text('11.519647, 77.436162'), findsOneWidget);
+    expect(
+      find.text('GPS updated. Refreshes every minute while online.'),
+      findsOneWidget,
+    );
+    CaptainApi.instance.currentPosition.value = null;
+    await tester.pump();
+    expect(find.text('11.519647, 77.436162'), findsNothing);
   });
 
   testWidgets('requests location only on tap and handles disabled GPS', (
@@ -53,4 +86,3 @@ void main() {
     );
   });
 }
-

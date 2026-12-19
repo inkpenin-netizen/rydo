@@ -38,7 +38,7 @@ export async function checkConnections(db: PrismaClient) {
     process.env.FIREBASE_ENABLED === "true" ? "info" : "warn",
     "notifications.delivery_configuration",
     {
-      queue: "postgresql",
+      queue: process.env.DATASTORE === 'dynamodb' ? 'dynamodb' : 'postgresql',
       workerRequired: true,
       firebaseEnabled: process.env.FIREBASE_ENABLED === "true",
     },

@@ -1,3 +1,4 @@
+import { dynamoTestDatabase } from './dynamo-test-database.js';
 import "dotenv/config";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,18 +11,16 @@ import { newToken } from "../src/security.js";
 import { processCampaign } from "../src/notifications/process.js";
 
 test(
-  "PostgreSQL admin sessions, RBAC, campaigns and concurrent refresh",
-  { skip: !process.env.TEST_DATABASE_URL },
+  `${process.env.TEST_DYNAMODB_ENDPOINT ? "DynamoDB" : "PostgreSQL"} admin sessions, RBAC, campaigns and concurrent refresh`,
+  { skip: !process.env.TEST_DATABASE_URL && !process.env.TEST_DYNAMODB_ENDPOINT },
   async () => {
     const url = process.env.TEST_DATABASE_URL!;
-    if (!new URL(url).pathname.endsWith("_test"))
+    if (!process.env.TEST_DYNAMODB_ENDPOINT && !new URL(url).pathname.endsWith("_test"))
       throw new Error(
         "TEST_DATABASE_URL must name an isolated database ending in _test",
       );
-    const db = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: url }),
-    });
-    await db.$executeRawUnsafe(
+    const db = process.env.TEST_DYNAMODB_ENDPOINT ? await dynamoTestDatabase() : new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+    if (!process.env.TEST_DYNAMODB_ENDPOINT) await db.$executeRawUnsafe(
       'TRUNCATE TABLE "NotificationSubmission", "InAppNotification", "NotificationCampaign", "NotificationMedia", "DeviceToken", "MobileAccount", "AdminRole", "Role", "Session", "Admin", "AuditLog" CASCADE',
     );
     const email = `test-${newToken().slice(0, 12).toLowerCase()}@example.com`,

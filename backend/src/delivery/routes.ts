@@ -8,6 +8,7 @@ import { book, cancel, captainOrder, createQuote, getOrder, listForCaptain, move
 import { dispatchInput, dispatchSettings } from './dispatch.js';
 import { awsDeliverySettings, awsDeliverySettingsEnabled } from './settings-store.js';
 import { claimBridgeNonce } from './bridge-nonce.js';
+import { partnerRiderLocation } from './rider-location.js';
 type PartnerRequest = Request & { environment?: Environment };
 export function partnerRoutes(db: PrismaClient) {
   const r = Router();
@@ -16,6 +17,7 @@ export function partnerRoutes(db: PrismaClient) {
   r.post('/quote', async (req, res) => res.status(201).json(await createQuote(db, (req as PartnerRequest).environment!, req.body)));
   r.post('/orders', async (req, res) => { const result = await book(db, (req as PartnerRequest).environment!, req.body); res.status(result.created ? 201 : 200).json(partnerOrder(result.order)); });
   r.get('/orders/:id', async (req, res) => res.json(partnerOrder(await getOrder(db, (req as PartnerRequest).environment!, z.uuid().parse(req.params.id)))));
+  r.get('/orders/:id/location', async (req, res) => res.json(await partnerRiderLocation(db, (req as PartnerRequest).environment!, z.uuid().parse(req.params.id))));
   r.post('/orders/:id/cancel', async (req, res) => {
     const { reason } = z.object({ reason: z.string().trim().min(1).max(250) }).strict().parse(req.body);
     res.json(partnerOrder(await cancel(db, (req as PartnerRequest).environment!, z.uuid().parse(req.params.id), reason)));
@@ -78,6 +80,26 @@ const pricingInput = z.object({
 }).strict().refine(v => !v.enabled || v.taxIncluded, { message: 'Enabled rates must include tax' });
 export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) => RequestHandler, environment: Environment = 'live') {
   const r = Router();
+  r.patch('/orders/:id/status', permission('delivery.manage'), async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const body = z.object({
+      captainId: z.uuid(), environment: z.enum(['test', 'live']),
+      action: z.enum(['at_pickup', 'picked_up', 'at_delivery', 'delivered', 'failed', 'return_requested', 'returned']),
+      expectedVersion: z.number().int().min(0),
+      reason: z.string().trim().min(5).max(500),
+      failureReason: z.enum(['rider_cancelled', 'customer_not_reachable']).optional(),
+    }).strict().parse(req.body);
+    const captain = await db.captainAccount.findUnique({ where: { id: body.captainId } });
+    if (!captain) throw new HttpError(404, 'Rider not found');
+    const result = await move(db, body.environment, {
+      id: captain.id, name: captain.name, phone: captain.phone,
+      online: captain.online, vehicleNumber: '', kycApproved: false,
+    }, id, { action: body.action, ...(body.failureReason ? { reason: body.failureReason } : {}) }, {
+      actorId: (req as Request & { identity: { id: string } }).identity.id,
+      reason: body.reason, expectedVersion: body.expectedVersion,
+    });
+    res.json({ id: result.id, status: result.status, version: result.version });
+  });
   // Admin bookings use the same pricing, validation and dispatch as partner orders.
   r.post('/quote', permission('delivery.manage'), async (req, res) => {
     res.status(201).json(await createQuote(db, environment, quoteInput.parse(req.body)));
@@ -92,7 +114,7 @@ export function deliveryAdminRoutes(db: PrismaClient, permission: (p: string) =>
   });
   r.get('/', permission('delivery.view'), async (_req, res) => {
     const [pricing, orders, pending, failed] = await Promise.all([
-      awsDeliverySettingsEnabled() ? Promise.all(['test', 'live'].map(env => awsDeliverySettings().pricing(env))).then(rows => rows.filter(row => row !== null)) : db.deliveryPricing.findMany(), db.deliveryOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, externalOrderId: true, environment: true, captainId: true, status: true, failureReason: true, createdAt: true, assignmentDeadline: true } }),
+      awsDeliverySettingsEnabled() ? Promise.all(['test', 'live'].map(env => awsDeliverySettings().pricing(env))).then(rows => rows.filter(row => row !== null)) : db.deliveryPricing.findMany(), db.deliveryOrder.findMany({ orderBy: { createdAt: 'desc' }, take: 50, select: { id: true, externalOrderId: true, environment: true, captainId: true, captain: true, version: true, pickupAt: true, status: true, failureReason: true, createdAt: true, assignmentDeadline: true } }),
       db.deliveryEvent.count({ where: { deliveredAt: null } }), db.deliveryEvent.count({ where: { deliveredAt: null, attempts: { gt: 0 } } }),
     ]);
     const readiness = ['test', 'live'].map(env => { let webhookReady = false; try { partnerConfig(env as Environment); webhookReady = true; } catch {} return { environment: env, webhookReady }; });

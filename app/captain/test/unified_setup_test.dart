@@ -25,8 +25,8 @@ void main() {
     'KYC cannot submit before all required documents are selected',
     (tester) async {
       await tester.pumpWidget(const MaterialApp(home: KycScreen()));
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
+      await tester.ensureVisible(find.text('Verify & Continue'));
+      await tester.tap(find.text('Verify & Continue'));
       await tester.pumpAndSettle();
       expect(find.text('Select all four documents first.'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -42,8 +42,8 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         await tester.pumpWidget(const MaterialApp(home: VehicleScreen()));
-        await tester.ensureVisible(find.text('Continue to Dashboard'));
-        await tester.tap(find.text('Continue to Dashboard'));
+        await tester.ensureVisible(find.text('Submit application'));
+        await tester.tap(find.text('Submit application'));
         await tester.pumpAndSettle();
         expect(find.text('Enter your vehicle registration'), findsOneWidget);
         expect(find.text('Enter your vehicle model'), findsOneWidget);
