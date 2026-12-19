@@ -1,0 +1,48 @@
+import type { Prisma, PrismaClient } from '@prisma/client';
+import { maxLocationAgeMs, maxLocationAccuracyMeters } from './dispatch.js';
+import { getOrder, partnerStatus } from './service.js';
+
+const activeStatuses = ['accepted', 'at_pickup', 'picked_up', 'at_delivery', 'return_requested'];
+const activeOrder = (order: { status: string; activeCaptainKey: string | null }) =>
+  order.activeCaptainKey !== null && (activeStatuses.includes(order.status) || order.status === 'failed');
+
+function coordinates(captain: { latitude: number | null; longitude: number | null; locationAccuracy: number | null; locationUpdatedAt: Date | null } | null, now = Date.now()) {
+  if (!captain || captain.latitude === null || captain.longitude === null ||
+      captain.locationAccuracy === null || captain.locationAccuracy > maxLocationAccuracyMeters ||
+      !captain.locationUpdatedAt || now - captain.locationUpdatedAt.getTime() > maxLocationAgeMs ||
+      captain.locationUpdatedAt.getTime() > now + 10000) return null;
+  return { latitude: captain.latitude, longitude: captain.longitude,
+    accuracyMeters: captain.locationAccuracy, capturedAt: captain.locationUpdatedAt.toISOString() };
+}
+
+export async function partnerRiderLocation(db: PrismaClient, environment: string, id: string) {
+  const order = await getOrder(db, environment, id);
+  const trackingActive = !!order.captainId && activeOrder(order);
+  const captain = trackingActive ? await db.captainAccount.findUnique({ where: { id: order.captainId! } }) : null;
+  const location = coordinates(captain);
+  return { bookingId: order.id, externalOrderId: order.externalOrderId, environment: order.environment,
+    status: partnerStatus(order.status), trackingActive, refreshIntervalSeconds: 60,
+    location, locationState: !trackingActive ? 'inactive' : location ? 'available' : 'unavailable' };
+}
+
+// GPS writes may be more frequent during arrival/proof checks. Queue at most one
+// partner location event per minute, with the same lock order as rider actions.
+export async function publishRiderLocation(db: PrismaClient, captainId: string, environment: string) {
+  await db.$transaction(async (tx: Prisma.TransactionClient) => {
+    await tx.$queryRaw`SELECT id FROM "CaptainAccount" WHERE id = ${captainId} FOR UPDATE`;
+    const captain = await tx.captainAccount.findUnique({ where: { id: captainId } });
+    const location = coordinates(captain);
+    if (!location) return;
+    const candidate = await tx.deliveryOrder.findFirst({ where: { environment, captainId, activeCaptainKey: { not: null } }, select: { id: true } });
+    if (!candidate) return;
+    await tx.$queryRaw`SELECT id FROM "DeliveryOrder" WHERE id = ${candidate.id} FOR UPDATE`;
+    const order = await getOrder(tx, environment, candidate.id);
+    if (order.captainId !== captainId || !activeOrder(order)) return;
+    const previous = await tx.deliveryEvent.findFirst({ where: { orderId: order.id, type: 'rider_location' }, orderBy: { createdAt: 'desc' } });
+    if (previous && Date.now() - previous.createdAt.getTime() < 60000) return;
+    const updated = await tx.deliveryOrder.update({ where: { id: order.id }, data: { version: { increment: 1 } }, select: { version: true } });
+    await tx.deliveryEvent.create({ data: { orderId: order.id, environment, version: updated.version, type: 'rider_location',
+      payload: { bookingId: order.id, externalOrderId: order.externalOrderId,
+        status: partnerStatus(order.status), location } } });
+  });
+}

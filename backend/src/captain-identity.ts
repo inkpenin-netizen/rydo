@@ -32,7 +32,8 @@ export async function authenticateCaptain(
       issuer: "pickus-api",
       algorithms: ["HS256"],
     });
-    if (typeof claims === "string" || !claims.sub) throw new Error();
+    if (typeof claims === "string" || typeof claims.sub !== 'string' || !claims.sub ||
+        (claims.v !== undefined && (!Number.isSafeInteger(claims.v) || claims.v < 0))) throw new Error();
     id = claims.sub;
     version = claims.v ?? 0;
   } catch {

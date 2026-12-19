@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -6,11 +8,33 @@ plugins {
     id("com.google.gms.google-services")
 }
 
-val mapsKey = file("../../../../backend/.env").takeIf { it.exists() }
-    ?.readLines()?.firstOrNull { it.startsWith("GOOGLE_MAPS_API_KEY=") }
-    ?.substringAfter("=")?.trim()?.trim('"')
-    ?: System.getenv("GOOGLE_MAPS_API_KEY")
+val releaseProperties = Properties().apply {
+    val source = rootProject.file("key.properties")
+    if (source.exists()) source.inputStream().use { load(it) }
+}
+fun releaseValue(name: String, environment: String): String? =
+    System.getenv(environment)?.takeIf { it.isNotBlank() }
+        ?: releaseProperties.getProperty(name)?.takeIf { it.isNotBlank() }
+val signingStore = releaseValue("storeFile", "ANDROID_KEYSTORE_PATH")
+val signingPassword = releaseValue("storePassword", "ANDROID_KEYSTORE_PASSWORD")
+val signingAlias = releaseValue("keyAlias", "ANDROID_KEY_ALIAS")
+val signingKeyPassword = releaseValue("keyPassword", "ANDROID_KEY_PASSWORD")
+val signingReady = listOf(signingStore, signingPassword, signingAlias, signingKeyPassword).all { !it.isNullOrBlank() }
+val mapsKey = System.getenv("GOOGLE_MAPS_ANDROID_API_KEY")?.trim()
+    ?: providers.gradleProperty("GOOGLE_MAPS_ANDROID_API_KEY").orNull?.trim()
+    ?: releaseProperties.getProperty("mapsApiKey")?.trim()
     ?: ""
+
+val verifyReleaseConfiguration by tasks.registering {
+    doLast {
+        check(signingReady) { "Production signing required. Configure android/key.properties or ANDROID_KEYSTORE_* environment variables." }
+        check(rootProject.file(signingStore!!).isFile) { "Configured production keystore does not exist." }
+        check(mapsKey.isNotBlank()) { "Configure a restricted GOOGLE_MAPS_ANDROID_API_KEY for release." }
+    }
+}
+tasks.configureEach {
+    if (name == "preReleaseBuild") dependsOn(verifyReleaseConfiguration)
+}
 
 android {
     namespace = "com.rydo.captain"
@@ -35,11 +59,17 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (signingReady) create("production") {
+            storeFile = rootProject.file(signingStore!!)
+            storePassword = signingPassword
+            keyAlias = signingAlias
+            keyPassword = signingKeyPassword
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (signingReady) signingConfigs.getByName("production") else null
         }
     }
 }

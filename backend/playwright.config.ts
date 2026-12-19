@@ -34,7 +34,7 @@ export default defineConfig({
     {
       command: "npm.cmd start -- --hostname localhost --port 3000",
       cwd: "../admin/admin-frontend",
-      env: { NODE_ENV: "production", PORT: "3000" },
+      env: { NODE_ENV: "production", PORT: "3000", API_PROXY_TARGET: "http://localhost:4100" },
       url: "http://localhost:3000/login",
       timeout: 60000,
     },

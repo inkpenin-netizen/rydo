@@ -15,6 +15,9 @@ try {
 const server = createApp(db, config).listen(config.PORT, () =>
   logEvent("info", "api.listening", { port: config.PORT, adminOrigin: config.ADMIN_ORIGIN }),
 );
+server.headersTimeout = 15_000;
+server.requestTimeout = 30_000;
+server.keepAliveTimeout = 5_000;
 server.on("error", (error) => {
   logEvent("error", "api.listen_failed", { code: errorCode(error) });
   void db.$disconnect().finally(() => process.exit(1));

@@ -1,0 +1,8 @@
+# Copy to key.properties (ignored by Git). Never commit real passwords/keystores.
+# storeFile is an absolute path or relative to the android directory.
+storeFile=C:/private/pickus-upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=
+# Separate Android Maps SDK key restricted to app.pickus.pickus + signing SHA-1.
+mapsApiKey=

@@ -143,4 +143,6 @@ Compute the HMAC with the environment's webhook secret over `timestamp + "." + r
 
 ## Integration setup to exchange
 
+Rider location extension: `GET /orders/{bookingId}/location` uses the same API key and returns `trackingActive`, `refreshIntervalSeconds: 60`, `locationState` and `location` (`latitude`, `longitude`, `accuracyMeters`, `capturedAt`). Signed `rider_location` webhooks also carry `data.location`, limited to one per booking per minute when fresh GPS arrives from the online foreground rider app. No fresh position means `location: null`; completed/unassigned orders return inactive tracking. This extension requires the updated backend and rider APK. See `URPHARMACY_INTEGRATION_SHARE.html` for the full response and lifecycle limits.
+
 UrPharmacy supplies the test and live HTTPS webhook URLs. We provision distinct test and live API keys and webhook signing secrets, then share them securely. Test the quote, booking, rider update, photo download, failure, cancel, and status flows before enabling live bookings. Live pricing, tax setting, road routing, public tracking URL, photo signing key, and the delivery webhook worker must be configured on our server. Do not use the Captain app's Google Maps key, Firebase credentials, database URL, or JWT secret for partner access.

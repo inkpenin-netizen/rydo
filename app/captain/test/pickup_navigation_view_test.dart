@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:captain/src/features/order_details/pickup_navigation_view.dart';
 
 void main() {
-  testWidgets('pickup layout fits and arrival invokes order action', (
+  testWidgets('arrival needs nearby accurate GPS and turns green', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 700);
@@ -11,10 +12,25 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     var arrived = false;
+    var latitude = 11.351;
+    var accuracy = 20.0;
+    var age = Duration.zero;
     await tester.pumpWidget(
       MaterialApp(
         home: PickupNavigationView(
           orderId: '',
+          positionReader: () async => Position(
+            latitude: latitude,
+            longitude: 77.7172,
+            timestamp: DateTime.now().subtract(age),
+            accuracy: accuracy,
+            altitude: 0,
+            altitudeAccuracy: 0,
+            heading: 0,
+            headingAccuracy: 0,
+            speed: 0,
+            speedAccuracy: 0,
+          ),
           destination: {
             'name': 'Test pickup',
             'address': 'Test pickup, Erode',
@@ -30,10 +46,36 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    FilledButton button() => tester.widget<FilledButton>(
+      find.byWidgetPredicate((widget) => widget is FilledButton),
+    );
+    expect(button().onPressed, isNull);
+    latitude = 11.341;
+    accuracy = 500;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(button().onPressed, isNull);
+    accuracy = 20;
+    age = const Duration(minutes: 3);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(button().onPressed, isNull);
+    age = Duration.zero;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(button().onPressed, isNotNull);
+    expect(
+      button().style!.backgroundColor!.resolve({}),
+      const Color(0xFF18A957),
+    );
     await tester.ensureVisible(find.text('Arrived at Pickup'));
     await tester.tap(find.text('Arrived at Pickup'));
     await tester.pumpAndSettle();
     expect(arrived, isTrue);
+    latitude = 11.351;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(button().onPressed, isNull);
     expect(tester.takeException(), isNull);
   });
 }

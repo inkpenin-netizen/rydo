@@ -136,6 +136,8 @@ Errors contain an `error` message in JSON. Do not create a new `externalOrderId`
 
 ## Joint test checklist
 
+Also verify `GET /orders/{bookingId}/location` and signed `rider_location` events. With the updated rider app online and in the foreground, move and confirm `capturedAt` advances approximately every minute. Test unavailable/stale GPS and completed orders: the location should be null when unavailable or inactive. This does not establish background/closed-app tracking.
+
 1. Pickus confirms the hosted test API accepts the provided test key, and the webhook worker is running.
 2. UrPharmacy quotes an in-area pickup and dropoff and displays the returned fare in rupees.
 3. UrPharmacy creates a test booking, saves `bookingId`, then repeats the identical request to confirm idempotency.

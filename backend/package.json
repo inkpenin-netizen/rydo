@@ -11,7 +11,7 @@
     "start": "node dist/index.js",
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
     "test:compiled": "node scripts/run-compiled-tests.mjs",
-    "db:generate": "prisma generate",
+    "db:generate": "prisma generate && node scripts/generate-dynamo-schema.mjs",
     "db:migrate": "prisma migrate deploy",
     "bootstrap": "tsx src/bootstrap.ts",
     "reset-admin-password": "tsx src/reset-admin-password.ts",
@@ -26,11 +26,14 @@
     "verify:partner-webhook": "tsx src/delivery/verify-partner-webhook.ts",
     "verify:aws-cutover": "node scripts/verify-aws-cutover.mjs",
     "verify:aws-runtime": "node scripts/verify-aws-runtime.mjs",
-    "migrate:aws-settings": "node scripts/migrate-aws-settings.mjs"
+    "migrate:aws-settings": "node scripts/migrate-aws-settings.mjs",
+    "inspect:dynamo-models": "node scripts/inspect-dynamo-models.mjs",
+    "db:generate-dynamo": "node scripts/generate-dynamo-schema.mjs",
+    "migrate:dynamodb": "node scripts/migrate-live-to-dynamodb.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1193.0",
     "@aws-sdk/client-dynamodb": "^3.1193.0",
+    "@aws-sdk/client-s3": "^3.1193.0",
     "@aws-sdk/lib-dynamodb": "^3.1193.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
@@ -50,6 +53,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
+    "@prisma/internals": "^7.10.1",
     "@types/cookie-parser": "^1.4.9",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.5",

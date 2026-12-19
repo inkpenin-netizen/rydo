@@ -2,6 +2,7 @@ import 'order_alert.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'captain_location.dart';
 import 'push_notifications.dart';
@@ -25,6 +26,17 @@ class CaptainApiException implements Exception {
 
 class CaptainApi {
   CaptainApi._() {
+    if (kReleaseMode) {
+      final endpoint = Uri.tryParse(baseUrl);
+      if (endpoint == null ||
+          endpoint.scheme != 'https' ||
+          endpoint.host.isEmpty ||
+          endpoint.userInfo.isNotEmpty ||
+          endpoint.hasQuery ||
+          endpoint.hasFragment) {
+        throw StateError('Release builds require an HTTPS API endpoint.');
+      }
+    }
     initializeSessionStorage();
   }
 
@@ -51,6 +63,7 @@ class CaptainApi {
   Future<void> clearSession() async {
     await PushNotifications.instance.unregister();
     token = null;
+    currentPosition.value = null;
     currentOrderId = null;
     try {
       await _sessionStorage.delete(key: _sessionKey);
@@ -76,6 +89,8 @@ class CaptainApi {
   }
 
   final locationStatus = ValueNotifier<String?>(null);
+  final currentPosition = ValueNotifier<Position?>(null);
+  static const locationRefreshInterval = Duration(minutes: 1);
   final availabilityChanges = ValueNotifier<bool?>(null);
   DateTime? _lastLocationAttempt;
   String? _locationSession;
@@ -110,11 +125,13 @@ class CaptainApi {
       _locationSession = token;
       _lastLocationAttempt = null;
       locationStatus.value = null;
+      currentPosition.value = null;
     }
     if (_locationSync != null) await _locationSync;
     if (!force &&
         _lastLocationAttempt != null &&
-        DateTime.now().difference(_lastLocationAttempt!).inSeconds < 30) {
+        DateTime.now().difference(_lastLocationAttempt!) <
+            locationRefreshInterval) {
       return;
     }
     final session = token;
@@ -137,11 +154,14 @@ class CaptainApi {
           'accuracy': position.accuracy,
           'capturedAt': position.timestamp.toUtc().toIso8601String(),
         });
+        if (session != token) return;
+        currentPosition.value = position;
         locationStatus.value = config['radiusEnabled'] == true
             ? 'Nearby orders: within ${(config['radiusMeters'] as num) / 1000} km of pickup.'
             : 'Location active. Pickup distance filter is off.';
       } catch (error) {
         if (session != token) return;
+        currentPosition.value = null;
         locationStatus.value =
             'Nearby orders paused. Enable precise GPS and refresh your location.';
         try {

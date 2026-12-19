@@ -17,7 +17,43 @@ class _CurrentLocationCardState extends State<CurrentLocationCard> {
   int? _accuracy;
   bool _appSettings = false, _locationSettings = false;
 
+  @override
+  void initState() {
+    super.initState();
+    CaptainApi.instance.currentPosition.addListener(_positionUpdated);
+    _positionUpdated();
+  }
+
+  void _positionUpdated() {
+    final position = CaptainApi.instance.currentPosition.value;
+    if (!mounted) return;
+    if (position == null) {
+      setState(() {
+        _coordinates = null;
+        _accuracy = null;
+        _address = null;
+        _message = 'Tap to find your current location.';
+      });
+      return;
+    }
+    setState(() {
+      _coordinates =
+          '${position.latitude.toStringAsFixed(6)}, '
+          '${position.longitude.toStringAsFixed(6)}';
+      _accuracy = position.accuracy.round();
+      _address = null;
+      _message = 'GPS updated. Refreshes every minute while online.';
+    });
+  }
+
+  @override
+  void dispose() {
+    CaptainApi.instance.currentPosition.removeListener(_positionUpdated);
+    super.dispose();
+  }
+
   Future<void> _locate() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _address = null;
@@ -73,6 +109,7 @@ class _CurrentLocationCardState extends State<CurrentLocationCard> {
         'accuracy': position.accuracy,
         'capturedAt': position.timestamp.toUtc().toIso8601String(),
       });
+      CaptainApi.instance.currentPosition.value = position;
       CaptainApi.instance.locationStatus.value =
           'Precise location updated for nearby orders.';
       try {

@@ -9,6 +9,7 @@ import express, {
 } from "express";
 import cors from "cors";
 import helmet from "helmet";
+import { apiRequestLimit, rejectEncodedBodies } from './request-security.js';
 import cookieParser from "cookie-parser";
 import { rateLimit } from "express-rate-limit";
 import bcrypt from "bcryptjs";
@@ -69,6 +70,13 @@ const log = (
 ) => db.auditLog.create({ data: { actorId, action, resourceId, details } });
 
 export function createApp(db: PrismaClient, config: Config, splashStore?: SplashStore) {
+  if (config.NODE_ENV === 'production') {
+    for (const origin of [config.ADMIN_ORIGIN, config.MOBILE_ORIGIN].filter(Boolean)) {
+      const url = new URL(origin!);
+      if (url.protocol !== 'https:' || url.username || url.password || url.origin !== origin)
+        throw new Error('Production browser origins must be exact HTTPS origins');
+    }
+  }
   if (config.DEMO_MODE === "true" && config.NODE_ENV === "production")
     throw new Error("Demo mode must not run in production");
   const app = express();
@@ -99,11 +107,22 @@ export function createApp(db: PrismaClient, config: Config, splashStore?: Splash
     next();
   });
   app.use(helmet());
+  app.use('/api', apiRequestLimit(), rejectEncodedBodies);
+  app.use('/api', (_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    next();
+  });
   app.get("/openapi.json", (_req, res) => res.json(openapi));
   // Captain clients authenticate with explicit bearer tokens, never cookies.
   // Allow Flutter web origins (including changing local development ports).
   // Mount before the credentialed dashboard policy so preflights end here.
-  app.use("/api/v1", cors({ origin: "*", credentials: false }));
+  app.use("/api/v1", cors({
+    origin: config.NODE_ENV === 'production'
+      ? (origin, callback) => callback(null, !origin || origin === config.MOBILE_ORIGIN || origin === config.ADMIN_ORIGIN)
+      : '*',
+    credentials: false,
+  }));
   // Mobile bearer authentication is separate from dashboard cookie/CSRF rules.
   app.use("/api/v1", express.json({ limit: "512kb" }), captainAuthRoutes(db, config.JWT_SECRET), captainRoutes(db, config.JWT_SECRET, config.CAPTAIN_DELIVERY_ENVIRONMENT ?? "live"));
   app.use(cors({ origin: (origin, callback) => callback(null, origin === config.ADMIN_ORIGIN || origin === config.MOBILE_ORIGIN ? origin : false), credentials: true }));
@@ -594,6 +613,10 @@ export function createApp(db: PrismaClient, config: Config, splashStore?: Splash
       }
       if (error instanceof SyntaxError) {
         res.status(400).json({ error: "Invalid request body" });
+        return;
+      }
+      if (typeof error === 'object' && error && 'type' in error && error.type === 'entity.too.large') {
+        res.status(413).json({ error: 'Request body is too large' });
         return;
       }
       if (error instanceof Error && error.name === "MulterError") {
