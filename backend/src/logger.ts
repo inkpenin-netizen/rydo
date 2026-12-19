@@ -11,6 +11,8 @@ export function logEvent(
     "database.connected": "Database connected",
     "database.connection_failed": "Database connection failed",
     "database.disconnected": "Database disconnected",
+    "aws.runtime_verified": "AWS S3 and DynamoDB read/write verified",
+    "aws.runtime_failed": `AWS S3 or DynamoDB runtime check failed (${details.code})`,
     "firebase.credentials_verified": "Firebase connected",
     "firebase.authentication_failed": "Firebase authentication failed",
     "firebase.disabled": "Firebase disabled",
