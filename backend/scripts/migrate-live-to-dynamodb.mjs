@@ -88,7 +88,7 @@ try {
   } }] }));
   console.log(JSON.stringify({ mode: execute ? 'verified-live-import' : 'read-only-source-inventory', table, region, models: report }, null, 2));
 } catch (error) {
-  console.error(`Migration failed: ${error?.name ?? 'Error'}. ${initialized ? 'Target remains blocked in importing state; keep PostgreSQL and investigate before retrying.' : 'No completed cutover was recorded.'}`);
+  console.error(`Migration failed: ${error?.name ?? 'Error'}: ${error?.message ?? ''}. ${initialized ? 'Target remains blocked in importing state; keep PostgreSQL and investigate before retrying.' : 'No completed cutover was recorded.'}`);
   process.exitCode = 1;
 } finally {
   await source.end(); dynamo.destroy(); s3.destroy();
